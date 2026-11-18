@@ -29,7 +29,7 @@ Notes:
 | Primitive | Agent tool |
 | --- | --- |
 | `spawn(brief)` | `Agent` with the brief as `prompt`, `isolation: "worktree"` if it edits code, an explicit `model` |
-| `ask` | not available: a subagent cannot block on the parent. Split the worker at the ship point: it ends with a `READY` report, you serialise, then resume it with `SendMessage` |
+| `ask` | not available: a subagent cannot block on the parent. Split the worker at the ship point: it ends with a `READY` report and stops (a `task-worker` never ships). You serialise, and after your GO, shipping is a separate dispatch of `task-shipper`, one at a time, not a `SendMessage` resume of the worker |
 | `reply` / `send` | `SendMessage` to the agent's id |
 | `wait()` | the harness notifies you when a background agent completes |
 | `release` | implicit when the agent finishes |
