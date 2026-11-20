@@ -331,18 +331,6 @@ fi
 
 # ── Rate limit lines ────────────────────────────────────
 bar_width=10
-# Reset times are padded to the longest datetime ("sep 30, 12:59pm") so the
-# host column to their right lines up.
-reset_width=15
-
-format_reset() {
-    local reset_text=$1
-    if [ -n "$reset_text" ]; then
-        printf " ${dim}⟳${reset} ${white}%-${reset_width}s${reset}" "$reset_text"
-    else
-        printf "   %-${reset_width}s" ""
-    fi
-}
 
 five_hour_line=""
 if [ -n "$five_hour_pct" ]; then
@@ -351,7 +339,8 @@ if [ -n "$five_hour_pct" ]; then
     five_hour_pct_color=$(color_for_pct "$five_hour_pct")
     five_hour_pct_fmt=$(printf "%3d" "$five_hour_pct")
 
-    five_hour_line="${white}current${reset} ${five_hour_bar} ${five_hour_pct_color}${five_hour_pct_fmt}%${reset}$(format_reset "$five_hour_reset")"
+    five_hour_line="${white}current${reset} ${five_hour_bar} ${five_hour_pct_color}${five_hour_pct_fmt}%${reset}"
+    [ -n "$five_hour_reset" ] && five_hour_line+=" ${dim}⟳${reset} ${white}${five_hour_reset}${reset}"
 fi
 
 seven_day_line=""
@@ -361,7 +350,8 @@ if [ -n "$seven_day_pct" ]; then
     seven_day_pct_color=$(color_for_pct "$seven_day_pct")
     seven_day_pct_fmt=$(printf "%3d" "$seven_day_pct")
 
-    seven_day_line="${white}weekly${reset}  ${seven_day_bar} ${seven_day_pct_color}${seven_day_pct_fmt}%${reset}$(format_reset "$seven_day_reset")"
+    seven_day_line="${white}weekly${reset}  ${seven_day_bar} ${seven_day_pct_color}${seven_day_pct_fmt}%${reset}"
+    [ -n "$seven_day_reset" ] && seven_day_line+=" ${dim}⟳${reset} ${white}${seven_day_reset}${reset}"
 fi
 
 extra_line=""
@@ -380,7 +370,7 @@ if [ "$extra_enabled" = "true" ] && [ -n "$usage_data" ]; then
     extra_line="${white}extra${reset}   ${extra_bar} ${extra_pct_color}\$${extra_used}${dim}/${reset}${white}\$${extra_limit}${reset} ${dim}⟳${reset} ${white}${extra_reset}${reset}"
 fi
 
-# ── Host memory, swap and disk ──────────────────────────
+# ── Host memory, swap, disk and load ────────────────────
 # Memory used matches Activity Monitor: app (anonymous minus purgeable) + wired + compressed.
 memory_segment=""
 mem_total_bytes=$(sysctl -n hw.memsize 2>/dev/null)
@@ -394,7 +384,7 @@ if [ -n "$mem_total_bytes" ]; then
         END { printf "%.0f", (anon - purgeable + wired + compressed) * pagesize }')
     if [ -n "$mem_used_bytes" ] && [ "$mem_used_bytes" -gt 0 ]; then
         mem_pct=$(( mem_used_bytes * 100 / mem_total_bytes ))
-        mem_used_gb=$(awk -v b="$mem_used_bytes" 'BEGIN { printf "%.1f", b / 1073741824 }')
+        mem_used_gb=$(awk -v b="$mem_used_bytes" 'BEGIN { printf "%4.1f", b / 1073741824 }')
         mem_total_gb=$(( mem_total_bytes / 1073741824 ))
         memory_segment="${white}memory${reset} $(build_bar "$mem_pct" "$bar_width") $(color_for_pct "$mem_pct")$(printf "%3d" "$mem_pct")%${reset} ${white}${mem_used_gb}${dim}/${reset}${white}${mem_total_gb}G${reset}"
 
@@ -406,7 +396,7 @@ if [ -n "$mem_total_bytes" ]; then
             elif [ "$swap_used_mb" -ge 1024 ]; then swap_color=$yellow
             else swap_color=$green
             fi
-            swap_used_gb=$(awk -v mb="$swap_used_mb" 'BEGIN { printf "%.1f", mb / 1024 }')
+            swap_used_gb=$(awk -v mb="$swap_used_mb" 'BEGIN { printf "%4.1f", mb / 1024 }')
             memory_segment+=" ${dim}swap${reset} ${swap_color}${swap_used_gb}G${reset}"
         fi
     fi
@@ -419,22 +409,57 @@ disk_mount="/System/Volumes/Data"
 read -r disk_total_kb disk_avail_kb < <(df -k "$disk_mount" 2>/dev/null | awk 'NR == 2 { print $2, $4 }')
 if [ -n "$disk_total_kb" ] && [ "$disk_total_kb" -gt 0 ]; then
     disk_pct=$(( (disk_total_kb - disk_avail_kb) * 100 / disk_total_kb ))
-    disk_free_gb=$(awk -v kb="$disk_avail_kb" 'BEGIN { printf "%.0f", kb / 1048576 }')
+    disk_free_gb=$(awk -v kb="$disk_avail_kb" 'BEGIN { printf "%3.0f", kb / 1048576 }')
     disk_segment="${white}disk${reset}   $(build_bar "$disk_pct" "$bar_width") $(color_for_pct "$disk_pct")$(printf "%3d" "$disk_pct")%${reset} ${white}${disk_free_gb}G${reset} ${dim}free${reset}"
 fi
 
-# Pair each usage line with a host segment to its right.
+# Load averaged over the last 1, 5 and 15 minutes. Thresholds follow the
+# personal-os guidance of not starting heavy runs above a 5 minute load of 20.
+load_segment=""
+read -r load_1 load_5 load_15 < <(sysctl -n vm.loadavg 2>/dev/null | tr -d '{}')
+if [ -n "$load_15" ]; then
+    load_segment="${white}load${reset} "
+    for load_window in "1m:$load_1" "5m:$load_5" "15m:$load_15"; do
+        load_value=${load_window#*:}
+        load_int=${load_value%%.*}
+        if [ "$load_int" -ge 20 ]; then load_color=$red
+        elif [ "$load_int" -ge 10 ]; then load_color=$yellow
+        else load_color=$green
+        fi
+        load_segment+="  ${dim}${load_window%%:*}${reset} ${load_color}$(printf "%.1f" "$load_value")${reset}"
+    done
+fi
+
+# Visible width of a segment: colour codes stripped, multibyte glyphs counted once.
+visible_width() {
+    local plain
+    plain=$(printf "%s" "$1" | sed 's/\\033\[[0-9;]*m//g')
+    LC_ALL=en_US.UTF-8 bash -c 'printf "%s" "${#1}"' _ "$plain"
+}
+
+# Host stats form the left column so every row starts flush; Claude Code trims
+# leading whitespace, which broke alignment when they sat on the right.
+host_column_width=0
+for segment in "$memory_segment" "$disk_segment" "$load_segment"; do
+    [ -z "$segment" ] && continue
+    segment_width=$(visible_width "$segment")
+    [ "$segment_width" -gt "$host_column_width" ] && host_column_width=$segment_width
+done
+
 join_columns() {
     local left=$1 right=$2
-    if [ -n "$left" ] && [ -n "$right" ]; then printf "%s" "${left}${sep}${right}"
-    else printf "%s" "${left}${right}"
+    if [ -n "$left" ] && [ -n "$right" ]; then
+        local padding=$(( host_column_width - $(visible_width "$left") ))
+        printf "%s%${padding}s%s" "$left" "" "${sep}${right}"
+    else
+        printf "%s" "${left}${right}"
     fi
 }
 
 rate_lines=""
-for row in "$(join_columns "$five_hour_line" "$memory_segment")" \
-           "$(join_columns "$seven_day_line" "$disk_segment")" \
-           "$extra_line"; do
+for row in "$(join_columns "$memory_segment" "$five_hour_line")" \
+           "$(join_columns "$disk_segment" "$seven_day_line")" \
+           "$(join_columns "$load_segment" "$extra_line")"; do
     [ -z "$row" ] && continue
     [ -n "$rate_lines" ] && rate_lines+="\n"
     rate_lines+="$row"
