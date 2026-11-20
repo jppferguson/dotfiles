@@ -330,30 +330,41 @@ else
 fi
 
 # ── Rate limit lines ────────────────────────────────────
-rate_lines=""
 bar_width=10
+# Reset times are padded to the longest datetime ("sep 30, 12:59pm") so the
+# host column to their right lines up.
+reset_width=15
 
+format_reset() {
+    local reset_text=$1
+    if [ -n "$reset_text" ]; then
+        printf " ${dim}⟳${reset} ${white}%-${reset_width}s${reset}" "$reset_text"
+    else
+        printf "   %-${reset_width}s" ""
+    fi
+}
+
+five_hour_line=""
 if [ -n "$five_hour_pct" ]; then
     five_hour_reset=$(format_epoch_time "$five_hour_reset_epoch" "time")
     five_hour_bar=$(build_bar "$five_hour_pct" "$bar_width")
     five_hour_pct_color=$(color_for_pct "$five_hour_pct")
     five_hour_pct_fmt=$(printf "%3d" "$five_hour_pct")
 
-    rate_lines+="${white}current${reset} ${five_hour_bar} ${five_hour_pct_color}${five_hour_pct_fmt}%${reset}"
-    [ -n "$five_hour_reset" ] && rate_lines+=" ${dim}⟳${reset} ${white}${five_hour_reset}${reset}"
+    five_hour_line="${white}current${reset} ${five_hour_bar} ${five_hour_pct_color}${five_hour_pct_fmt}%${reset}$(format_reset "$five_hour_reset")"
 fi
 
+seven_day_line=""
 if [ -n "$seven_day_pct" ]; then
     seven_day_reset=$(format_epoch_time "$seven_day_reset_epoch" "datetime")
     seven_day_bar=$(build_bar "$seven_day_pct" "$bar_width")
     seven_day_pct_color=$(color_for_pct "$seven_day_pct")
     seven_day_pct_fmt=$(printf "%3d" "$seven_day_pct")
 
-    [ -n "$rate_lines" ] && rate_lines+="\n"
-    rate_lines+="${white}weekly${reset}  ${seven_day_bar} ${seven_day_pct_color}${seven_day_pct_fmt}%${reset}"
-    [ -n "$seven_day_reset" ] && rate_lines+=" ${dim}⟳${reset} ${white}${seven_day_reset}${reset}"
+    seven_day_line="${white}weekly${reset}  ${seven_day_bar} ${seven_day_pct_color}${seven_day_pct_fmt}%${reset}$(format_reset "$seven_day_reset")"
 fi
 
+extra_line=""
 if [ "$extra_enabled" = "true" ] && [ -n "$usage_data" ]; then
     extra_pct=$(echo "$usage_data" | jq -r '.extra_usage.utilization // 0' | awk '{printf "%.0f", $1}')
     extra_used=$(echo "$usage_data" | jq -r '.extra_usage.used_credits // 0' | awk '{printf "%.2f", $1/100}')
@@ -366,9 +377,68 @@ if [ "$extra_enabled" = "true" ] && [ -n "$usage_data" ]; then
         extra_reset=$(date -d "$(date +%Y-%m-01) +1 month" +"%b %-d" 2>/dev/null | tr '[:upper:]' '[:lower:]')
     fi
 
-    [ -n "$rate_lines" ] && rate_lines+="\n"
-    rate_lines+="${white}extra${reset}   ${extra_bar} ${extra_pct_color}\$${extra_used}${dim}/${reset}${white}\$${extra_limit}${reset} ${dim}⟳${reset} ${white}${extra_reset}${reset}"
+    extra_line="${white}extra${reset}   ${extra_bar} ${extra_pct_color}\$${extra_used}${dim}/${reset}${white}\$${extra_limit}${reset} ${dim}⟳${reset} ${white}${extra_reset}${reset}"
 fi
+
+# ── Host memory, swap and disk ──────────────────────────
+# Memory used matches Activity Monitor: app (anonymous minus purgeable) + wired + compressed.
+memory_segment=""
+mem_total_bytes=$(sysctl -n hw.memsize 2>/dev/null)
+if [ -n "$mem_total_bytes" ]; then
+    mem_used_bytes=$(vm_stat 2>/dev/null | awk '
+        /page size of/ { pagesize = $8 }
+        /^Anonymous pages/ { anon = $3 }
+        /^Pages purgeable/ { purgeable = $3 }
+        /^Pages wired down/ { wired = $4 }
+        /^Pages occupied by compressor/ { compressed = $5 }
+        END { printf "%.0f", (anon - purgeable + wired + compressed) * pagesize }')
+    if [ -n "$mem_used_bytes" ] && [ "$mem_used_bytes" -gt 0 ]; then
+        mem_pct=$(( mem_used_bytes * 100 / mem_total_bytes ))
+        mem_used_gb=$(awk -v b="$mem_used_bytes" 'BEGIN { printf "%.1f", b / 1073741824 }')
+        mem_total_gb=$(( mem_total_bytes / 1073741824 ))
+        memory_segment="${white}memory${reset} $(build_bar "$mem_pct" "$bar_width") $(color_for_pct "$mem_pct")$(printf "%3d" "$mem_pct")%${reset} ${white}${mem_used_gb}${dim}/${reset}${white}${mem_total_gb}G${reset}"
+
+        # macOS grows the swap file on demand, so a percentage of its total is
+        # meaningless; the amount spilled to disk is the pressure signal.
+        swap_used_mb=$(sysctl -n vm.swapusage 2>/dev/null | awk '{ for (i = 1; i <= NF; i++) if ($i == "used") { sub(/M$/, "", $(i + 2)); print int($(i + 2)) } }')
+        if [ -n "$swap_used_mb" ]; then
+            if [ "$swap_used_mb" -ge 4096 ]; then swap_color=$red
+            elif [ "$swap_used_mb" -ge 1024 ]; then swap_color=$yellow
+            else swap_color=$green
+            fi
+            swap_used_gb=$(awk -v mb="$swap_used_mb" 'BEGIN { printf "%.1f", mb / 1024 }')
+            memory_segment+=" ${dim}swap${reset} ${swap_color}${swap_used_gb}G${reset}"
+        fi
+    fi
+fi
+
+# On APFS "/" is the sealed system volume; the Data volume holds the real usage.
+disk_segment=""
+disk_mount="/System/Volumes/Data"
+[ -d "$disk_mount" ] || disk_mount="/"
+read -r disk_total_kb disk_avail_kb < <(df -k "$disk_mount" 2>/dev/null | awk 'NR == 2 { print $2, $4 }')
+if [ -n "$disk_total_kb" ] && [ "$disk_total_kb" -gt 0 ]; then
+    disk_pct=$(( (disk_total_kb - disk_avail_kb) * 100 / disk_total_kb ))
+    disk_free_gb=$(awk -v kb="$disk_avail_kb" 'BEGIN { printf "%.0f", kb / 1048576 }')
+    disk_segment="${white}disk${reset}   $(build_bar "$disk_pct" "$bar_width") $(color_for_pct "$disk_pct")$(printf "%3d" "$disk_pct")%${reset} ${white}${disk_free_gb}G${reset} ${dim}free${reset}"
+fi
+
+# Pair each usage line with a host segment to its right.
+join_columns() {
+    local left=$1 right=$2
+    if [ -n "$left" ] && [ -n "$right" ]; then printf "%s" "${left}${sep}${right}"
+    else printf "%s" "${left}${right}"
+    fi
+}
+
+rate_lines=""
+for row in "$(join_columns "$five_hour_line" "$memory_segment")" \
+           "$(join_columns "$seven_day_line" "$disk_segment")" \
+           "$extra_line"; do
+    [ -z "$row" ] && continue
+    [ -n "$rate_lines" ] && rate_lines+="\n"
+    rate_lines+="$row"
+done
 
 # ── Output ──────────────────────────────────────────────
 printf "%b\n%b" "$identity" "$line1"
