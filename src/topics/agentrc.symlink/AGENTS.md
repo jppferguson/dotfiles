@@ -25,7 +25,8 @@ Project knowledge (brief, decisions, log) lives in Rela, keyed by the doto proje
 
 Commits:
 
-- Never commit unprompted, and never commit mid-fix or with failing checks.
+- Commit without asking on a feature branch or worktree once checks pass, as part of work I asked for (a doto ticket, a fix). Never commit straight to `main` or push unprompted.
+- Never commit mid-fix or with failing checks. A failure that predates the change (it reproduces on a clean `main`) does not block, but name it in the commit or completion comment.
 - When I approve ("commit that", "yes"), commit immediately without asking again.
 - Commit messages: specific and imperative. No emojis. Explain the why for non-obvious changes.
 
