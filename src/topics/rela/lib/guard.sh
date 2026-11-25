@@ -7,7 +7,7 @@
 RELA_GUARD_JS="${RELA_GUARD_JS:-$HOME/Development/Personal/personal-os/apps/rela/dist/guard.js}"
 
 # Prints the nearest .context/policy.yaml at or above $1 (a file or directory that may not exist yet).
-rela_find_policy() {
+rela_walk_policy() {
     local dir=$1
     while [ ! -d "$dir" ] && [ "$dir" != / ]; do dir=$(dirname "$dir"); done
     while :; do
@@ -18,6 +18,24 @@ rela_find_policy() {
         [ "$dir" = / ] && return 1
         dir=$(dirname "$dir")
     done
+}
+
+# Prints the primary checkout's root when $1 is inside a linked worktree of another checkout (the materialiser
+# only writes policy.yaml into the primary checkout, so a linked worktree must look there too).
+rela_primary_checkout() {
+    local dir=$1 common gitdir
+    while [ ! -d "$dir" ] && [ "$dir" != / ]; do dir=$(dirname "$dir"); done
+    common=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
+    gitdir=$(git -C "$dir" rev-parse --path-format=absolute --git-dir 2>/dev/null) || return 1
+    [ "$common" != "$gitdir" ] || return 1
+    case $common in */.git) printf '%s\n' "${common%/.git}" ;; *) return 1 ;; esac
+}
+
+# Prints the nearest policy at or above $1, else the nearest one at or above the primary checkout of a linked worktree.
+rela_find_policy() {
+    local primary
+    rela_walk_policy "$1" && return 0
+    primary=$(rela_primary_checkout "$1") && rela_walk_policy "$primary"
 }
 
 # rela_guard <tool> <cwd> [path...]: returns 0 to proceed, or prints the reason and returns 1 to refuse.
@@ -37,7 +55,7 @@ rela_guard() {
     fi
 
     # The guard is not installed (every machine but the Mac mini) or failed to run. That only matters where a
-    # policy applies, and there it fails closed. This fallback does not follow linked worktrees.
+    # policy applies, and there it fails closed.
     for target in "$cwd" "$@"; do
         case $target in /*) ;; *) target="$cwd/$target" ;; esac
         if policy=$(rela_find_policy "$target"); then

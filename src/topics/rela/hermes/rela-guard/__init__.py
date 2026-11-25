@@ -74,8 +74,8 @@ def _load_vendor() -> str:
         return "unknown"
 
 
-def _find_policy(target: str) -> Optional[Path]:
-    path = Path(target)
+def _walk_policy(start: Path) -> Optional[Path]:
+    path = start
     while not path.is_dir() and path != path.parent:
         path = path.parent
     for directory in (path, *path.parents):
@@ -83,6 +83,37 @@ def _find_policy(target: str) -> Optional[Path]:
         if candidate.is_file():
             return candidate
     return None
+
+
+def _primary_checkout(start: Path) -> Optional[Path]:
+    """The primary checkout's root when start is inside a linked worktree of another checkout."""
+    path = start
+    while not path.is_dir() and path != path.parent:
+        path = path.parent
+    try:
+        paths = [
+            subprocess.run(
+                ["git", "-C", str(path), "rev-parse", "--path-format=absolute", flag],
+                capture_output=True, text=True, timeout=GUARD_TIMEOUT_SECONDS, check=True,
+            ).stdout.strip()
+            for flag in ("--git-common-dir", "--git-dir")
+        ]
+    except (OSError, subprocess.SubprocessError):
+        return None
+    common, git_dir = paths
+    if common == git_dir or Path(common).name != ".git":
+        return None
+    return Path(common).parent
+
+
+def _find_policy(target: str) -> Optional[Path]:
+    """The nearest policy at or above target, else the one above the primary checkout of a linked worktree."""
+    start = Path(target)
+    found = _walk_policy(start)
+    if found:
+        return found
+    primary = _primary_checkout(start)
+    return _walk_policy(primary) if primary else None
 
 
 def _node() -> Optional[str]:

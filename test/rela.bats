@@ -81,6 +81,43 @@ hook_input() {
   [ "$status" -eq 0 ]
 }
 
+make_worktree() {
+  git -C "$WORK/client" init -q
+  git -C "$WORK/client" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+  git -C "$WORK/client" worktree add -q "$WORK/client-wt" -b wt
+  mkdir -p "$WORK/client-wt/src"
+}
+
+@test "codex wrapper: with the guard not installed, fails closed in a linked worktree of a policy checkout" {
+  make_worktree
+  rm "$RELA_GUARD_JS"
+  cd "$WORK/client-wt/src"
+  run codex
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"codex is denied: "*"/client/.context/policy.yaml applies here"* ]]
+}
+
+@test "codex wrapper: a crashing guard fails closed in a linked worktree, but not in a worktree of an open repo" {
+  make_worktree
+  cd "$WORK/client-wt"
+  STUB_GUARD_EXIT=70 run codex
+  [ "$status" -eq 1 ]
+
+  git -C "$WORK/open" init -q
+  git -C "$WORK/open" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+  git -C "$WORK/open" worktree add -q "$WORK/open-wt" -b wt
+  cd "$WORK/open-wt"
+  STUB_GUARD_EXIT=70 run codex
+  [ "$status" -eq 0 ]
+}
+
+@test "claude hook: without the guard, fails closed for a tool path in a linked worktree" {
+  make_worktree
+  rm "$RELA_GUARD_JS"
+  run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(hook_input "$WORK/open" "$WORK/client-wt/src/new.ts")"
+  [ "$status" -eq 2 ]
+}
+
 @test "claude hook: exit 2 with the guard's message when denied, 0 when allowed" {
   STUB_GUARD_EXIT=1 run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(hook_input "$WORK/client" "$WORK/client/a.ts")"
   [ "$status" -eq 2 ]
@@ -165,4 +202,14 @@ EOF
 print(plugin.pre_tool_call(tool_name="terminal", args={}))
 EOF
   [ "$output" = "None" ]
+}
+
+@test "hermes plugin: without the guard, fails closed in a linked worktree of a policy checkout" {
+  command -v python3 >/dev/null || skip "python3 not installed"
+  make_worktree
+  rm "$RELA_GUARD_JS"
+  TERMINAL_CWD="$WORK/client-wt/src" run hermes <<'EOF'
+print(plugin.pre_tool_call(tool_name="terminal", args={})["message"])
+EOF
+  [[ "$output" == *"hermes is denied: "*"/client/.context/policy.yaml applies here"* ]]
 }
