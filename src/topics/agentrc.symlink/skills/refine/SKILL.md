@@ -13,15 +13,18 @@ Turn raw doto tasks into refined ones that are ready for a human to approve: cle
 
 - A task ID (UUID or prefix) or search term. Omit to take every unrefined task in the project, highest priority first.
 - `--limit <n>`: refine at most this many tasks when no task is named. No default cap.
+- `--no-children`: refine only the resolved project itself, not its child projects.
 - `--no-review`: skip the cross-model step. Only when the user asks for it; say so in the report.
 
 ## Step 0: Resolve the projects
 
 Resolve the doto project exactly as the `next-task` skill does (argument, then a `doto project: <id>` line in `CLAUDE.local.md`, `CLAUDE.md` or `AGENTS.md`, then a project-level refine command, then `list_projects` with confirmation).
 
-If the repository has its own refine command or skill (for example `.claude/commands/refine.md` in personal-os), follow that instead of this flow: it carries project-specific steps.
+If the repository has its own refine command or skill (for example `.claude/commands/refine.md` in personal-os), follow that instead of this flow: it carries project-specific steps. When you hand that command a scope, give it the whole project set described below, never the parent project alone.
 
-Rela projects are keyed by the doto project ID, so the same ID is normally the Rela project. Confirm it with `get_project_context`. If Rela has nothing for it, check `list_projects` for a match by name; if there is still nothing, carry on without Rela and say so in the report.
+Then collect the project's child projects: `get_project` returns a `children` list (id, name, status). Call `get_project` on each active child to read its own `children`, and repeat until no new projects appear, so grandchildren are included. Skip children whose status is not `active`, and skip the whole step with `--no-children`. The resolved project plus these descendants is the **project set** for the run. For each child, note its `repoSubPath` and `localPaths` (where its code and any app-level `AGENTS.md` or `CLAUDE.md` live) and its `canAutoRefine` flag.
+
+Rela projects are keyed by the doto project ID, so the same ID is normally the Rela project. Confirm it with `get_project_context`. If Rela has nothing for it, check `list_projects` for a match by name; if there is still nothing, carry on without Rela and say so in the report. Do the same for each child project; a child with no Rela project of its own uses the parent's.
 
 Actor: `agent:claude-code` when Claude runs this, `agent:codex` when Codex does.
 
@@ -30,12 +33,12 @@ Doto server: use the local `doto` MCP tools when they can see the project (`get_
 ## Step 1: Load the rules
 
 1. Field guidelines: read `~/Development/Personal/personal-os/apps/doto/lib/refine-prompt.md`. It is the single source of truth for every `refine_task` field (description, ACs, requirements, `requiresHumanReview`, type classification, eli5, icon, break-down of l/xl work). It is written for personal-os, so translate its specifics (the `pnpm validate` command, Mac Mini infrastructure, `apps/<slug>` project inference) to this project's equivalents. If the file is unavailable (cloud session), follow the field descriptions in the `refine_task` tool schema.
-2. Project rules: read the project's `AGENTS.md` (or `CLAUDE.md`), including any `## Refinement` section. Those checks apply to every task in the project and override the generic guidelines where they conflict.
+2. Project rules: read the project's `AGENTS.md` (or `CLAUDE.md`), including any `## Refinement` section. Those checks apply to every task in the project and override the generic guidelines where they conflict. For a task in a child project, also read the child's own `AGENTS.md` or `CLAUDE.md` under its `repoSubPath` (for example `apps/<slug>/CLAUDE.md`); it adds to the parent's rules and wins where the two conflict.
 
 ## Step 2: Pick the tasks
 
-- Task ID: `get_task`. Search term: `search_tasks` with `search` and the resolved `projectId`. Either way, check the task belongs to the resolved project before going further; one from another project is reported, not refined with this project's rules.
-- Otherwise `search_tasks` with `refinementStatus: ["raw", "refining"]`, the resolved `projectId` and `limit: 100`, paging with `cursor` until `hasMore` is false. Order the results yourself (urgent > high > medium > low > none); the server's priority sort is not in that order. Within a priority tier prefer `refining` over `raw`, then tasks that are not blocked, then the earliest due date. Skip tasks tagged `rela-proposal` and tasks assigned to a human: those are decisions for a person, not work to refine. Take them all, or up to `--limit` when given.
+- Task ID: `get_task`. Search term: `search_tasks` with `search` and each `projectId` in the project set. Either way, check the task belongs to a project in the project set before going further; one from outside it is reported, not refined with this project's rules.
+- Otherwise `search_tasks` with `refinementStatus: ["raw", "refining"]` and `limit: 100` once per project in the project set (`projectId` takes one ID and matches it exactly, so a parent's search never returns a child's tasks), paging with `cursor` until `hasMore` is false, and merge the results. Skip a child project whose `canAutoRefine` is `false` and list it in the report; a project named explicitly as the argument is refined regardless. Order the results yourself (urgent > high > medium > low > none); the server's priority sort is not in that order. Within a priority tier prefer `refining` over `raw`, then tasks that are not blocked, then the earliest due date. Skip tasks tagged `rela-proposal` and tasks assigned to a human: those are decisions for a person, not work to refine. Take them all, or up to `--limit` when given.
 
 If a task is already `refined` or `approved`, only refine it when it was named explicitly, and use `update_task` rather than `refine_task`. When that changes the scope or ACs of an approved task, also set `refinementStatus: "refined"` so the old approval does not carry over to the new specification.
 
@@ -123,7 +126,7 @@ Never approve tasks. A human gates approval.
 
 ## Step 8: Report
 
-Summarise per task: title and short ID, type, effort, `requiresHumanReview`, number of ACs, reviewer findings accepted and rejected, Rela conflicts or open questions, and any break-down. End with what was written to Rela (log entries, proposals), anything waiting on the user, and a count of unrefined tasks still in the project.
+Summarise per task: title and short ID, project, type, effort, `requiresHumanReview`, number of ACs, reviewer findings accepted and rejected, Rela conflicts or open questions, and any break-down. End with what was written to Rela (log entries, proposals), anything waiting on the user, and a count of unrefined tasks still in each project of the project set, naming any child projects that were skipped.
 
 ## Rules
 
