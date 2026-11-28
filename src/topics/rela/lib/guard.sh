@@ -5,6 +5,11 @@
 # It stops accidents, not a determined bypass.
 
 RELA_GUARD_JS="${RELA_GUARD_JS:-$HOME/Development/Personal/personal-os/apps/rela/dist/guard.js}"
+# Seconds the guard may take before it counts as not having run. Kept under the Claude hook's 15 s timeout, since a
+# hook that overruns is treated as non-blocking (fail open), and the fallback walk below still needs time.
+RELA_GUARD_TIMEOUT="${RELA_GUARD_TIMEOUT:-8}"
+# Where client checkouts live. Without a policy there the guard allows but warns (Jamie, doto 09652b58).
+RELA_GUARD_CLIENTS_ROOT="${RELA_GUARD_CLIENTS_ROOT:-$HOME/Development/Clients}"
 
 # Prints the nearest .context/policy.yaml at or above $1 (a file or directory that may not exist yet).
 rela_walk_policy() {
@@ -38,6 +43,41 @@ rela_find_policy() {
     primary=$(rela_primary_checkout "$1") && rela_walk_policy "$primary"
 }
 
+# Runs the guard with its arguments, killing it after $RELA_GUARD_TIMEOUT seconds (exit 137).
+rela_run_guard() {
+    local pid watcher status
+    (cd -- "$(dirname -- "$RELA_GUARD_JS")" >/dev/null && exec "${RELA_GUARD_NODE:-node}" "$RELA_GUARD_JS" "$@") &
+    pid=$!
+    # Detached from stdout so a hook's caller never waits on the watcher's pipe.
+    (
+        trap 'kill "$sleeper" 2>/dev/null; exit 0' TERM
+        sleep "$RELA_GUARD_TIMEOUT" &
+        sleeper=$!
+        wait "$sleeper" && kill -KILL "$pid" 2>/dev/null
+    ) </dev/null >/dev/null 2>&1 &
+    watcher=$!
+    # Silences only the shell's own "Killed" job report; the guard's stderr is its own.
+    wait "$pid" 2>/dev/null
+    status=$?
+    kill -TERM "$watcher" 2>/dev/null
+    wait "$watcher" 2>/dev/null
+    return "$status"
+}
+
+# rela_unguarded_warning <tool> [path...]: prints a warning for each absolute path under $RELA_GUARD_CLIENTS_ROOT that
+# no policy.yaml covers (every laptop, or a client checkout the materialiser has not reached). It never refuses.
+rela_unguarded_warning() {
+    local tool=$1 target seen=$'\n'
+    shift
+    for target in "$@"; do
+        case $target in "$RELA_GUARD_CLIENTS_ROOT" | "$RELA_GUARD_CLIENTS_ROOT"/*) ;; *) continue ;; esac
+        case $seen in *$'\n'"$target"$'\n'*) continue ;; esac
+        seen="$seen$target"$'\n'
+        rela_find_policy "$target" >/dev/null && continue
+        printf 'rela guard: warning: no .context/policy.yaml covers %s, so %s is not guarded there\n' "$target" "$tool"
+    done
+}
+
 # rela_guard <tool> <cwd> [path...]: returns 0 to proceed, or prints the reason and returns 1 to refuse.
 rela_guard() {
     local tool=$1 cwd=$2
@@ -48,19 +88,25 @@ rela_guard() {
 
     if [ -f "$RELA_GUARD_JS" ]; then
         # Run node from the guard's own directory so asdf picks personal-os's pinned Node, not the checkout's.
-        (cd -- "$(dirname -- "$RELA_GUARD_JS")" >/dev/null && "${RELA_GUARD_NODE:-node}" "$RELA_GUARD_JS" "${args[@]}")
+        local started=$SECONDS
+        rela_run_guard "${args[@]}"
         status=$?
         [ "$status" -eq 0 ] && return 0
         [ "$status" -eq 1 ] && return 1
+        [ "$status" -eq 137 ] && [ $((SECONDS - started)) -ge "$RELA_GUARD_TIMEOUT" ] &&
+            status="timed out after ${RELA_GUARD_TIMEOUT}s"
     fi
 
     # The guard is not installed (every machine but the Mac mini) or failed to run. That only matters where a
     # policy applies, and there it fails closed.
+    local why="exit $status"
+    [ "$status" = missing ] && why="not installed"
+    case $status in timed*) why=$status ;; esac
     for target in "$cwd" "$@"; do
         case $target in /*) ;; *) target="$cwd/$target" ;; esac
         if policy=$(rela_find_policy "$target"); then
             printf 'rela guard: %s is denied: %s applies here but %s did not run (%s), so failing closed\n' \
-                "$tool" "$policy" "$RELA_GUARD_JS" "$([ "$status" = missing ] && echo "not installed" || echo "exit $status")" >&2
+                "$tool" "$policy" "$RELA_GUARD_JS" "$why" >&2
             return 1
         fi
     done

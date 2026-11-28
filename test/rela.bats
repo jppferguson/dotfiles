@@ -213,3 +213,205 @@ print(plugin.pre_tool_call(tool_name="terminal", args={})["message"])
 EOF
   [[ "$output" == *"hermes is denied: "*"/client/.context/policy.yaml applies here"* ]]
 }
+
+
+bash_input() {
+  jq -n --arg cwd "$1" --arg command "$2" --arg event "${3:-PreToolUse}" \
+    '{cwd: $cwd, hook_event_name: $event, tool_name: "Bash", tool_input: {command: $command}}'
+}
+
+guard_paths() {
+  grep -A1 -x -- --path "$GUARD_ARGS" | grep -v -x -- --path | grep -v -x -- --
+}
+
+@test "claude hook: passes absolute paths from a Bash command (cat, rg, cd, quoted, flag and home forms) to the guard" {
+  mkdir -p "$WORK/home"
+  HOME="$WORK/home" run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(bash_input "$WORK/open" \
+    "cat $WORK/client/a.ts && rg -n foo \"$WORK/client/src\" | head; cd '$WORK/client' ; ls --dir=/opt/x ~/notes 2>/dev/null; sed s/a/b/")"
+  [ "$status" -eq 0 ]
+  run guard_paths
+  [ "$output" = "$(printf '%s\n' "$WORK/client/a.ts" "$WORK/client/src" "$WORK/client" /opt/x "$WORK/home/notes" /dev/null)" ]
+}
+
+@test "claude hook: a Bash command naming a denied checkout is blocked, an open one allowed" {
+  for command in "cat $WORK/client/a.ts" "rg foo $WORK/client" "cd $WORK/client && ls"; do
+    rm "$RELA_GUARD_JS"
+    run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(bash_input "$WORK/open" "$command")"
+    [ "$status" -eq 2 ]
+    [[ "$output" == *"claude-code is denied: $WORK/client/.context/policy.yaml applies here"* ]]
+    touch "$RELA_GUARD_JS"
+
+    STUB_GUARD_EXIT=1 run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(bash_input "$WORK/open" "$command")"
+    [ "$status" -eq 2 ]
+    [ "$output" = "rela guard: stub denial" ]
+  done
+
+  rm "$RELA_GUARD_JS"
+  for command in "cat $WORK/open/src/a.ts" "rg foo $WORK/open" "cd $WORK/open && ls"; do
+    run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(bash_input "$WORK/open" "$command")"
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+  done
+}
+
+hanging_guard() {
+  cat > "$RELA_GUARD_NODE" <<'EOF'
+#!/usr/bin/env bash
+exec sleep 30
+EOF
+}
+
+@test "guard timeout: a hanging guard is killed and fails closed under a policy, but not elsewhere" {
+  hanging_guard
+  export RELA_GUARD_TIMEOUT=1
+  SECONDS=0
+  run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(hook_input "$WORK/open" "$WORK/client/a.ts")"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"did not run (timed out after 1s), so failing closed"* ]]
+  [ "$SECONDS" -lt 5 ]
+
+  cd "$WORK/client"
+  run codex
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"timed out after 1s"* ]]
+
+  cd "$WORK/open"
+  run codex
+  [ "$status" -eq 0 ]
+  [ "$output" = "real codex " ]
+}
+
+@test "unguarded clients: allows with a warning where no policy covers a client checkout" {
+  export RELA_GUARD_CLIENTS_ROOT="$WORK/Clients"
+  mkdir -p "$WORK/Clients/acme/site/src" "$WORK/Clients/covered/app/.context"
+  echo "version: 1" > "$WORK/Clients/covered/app/.context/policy.yaml"
+
+  run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< \
+    "$(printf '{"cwd": "%s", "hook_event_name": "UserPromptSubmit"}' "$WORK/Clients/acme/site")"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r .systemMessage <<< "$output")" = "rela guard: warning: no .context/policy.yaml covers $WORK/Clients/acme/site, so claude-code is not guarded there" ]
+
+  # Tool calls warn only for the paths they name, not for the cwd the prompt already warned about.
+  run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(bash_input "$WORK/Clients/acme/site" "ls")"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(bash_input "$WORK/open" "cat $WORK/Clients/acme/site/src/a.ts")"
+  [ "$status" -eq 0 ]
+  [[ "$(jq -r .systemMessage <<< "$output")" == *"covers $WORK/Clients/acme/site/src/a.ts, so claude-code"* ]]
+
+  # Covered by a policy, or outside the clients root: silent.
+  run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< \
+    "$(printf '{"cwd": "%s", "hook_event_name": "UserPromptSubmit"}' "$WORK/Clients/covered/app")"
+  [ -z "$output" ]
+  run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< \
+    "$(printf '{"cwd": "%s", "hook_event_name": "UserPromptSubmit"}' "$WORK/open")"
+  [ -z "$output" ]
+
+  rm "$RELA_GUARD_JS"
+  cd "$WORK/Clients/acme/site"
+  run codex
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"no .context/policy.yaml covers $WORK/Clients/acme/site, so codex is not guarded there"* ]]
+  [[ "$output" == *"real codex"* ]]
+}
+
+make_bare_worktree() {
+  git init -q --bare "$WORK/bare.git"
+  git -C "$WORK/client" push -q "$WORK/bare.git" HEAD:main
+  git -C "$WORK/bare.git" worktree add -q "$WORK/bare-wt" main
+}
+
+@test "worktree fallback: the primary checkout is found as an absolute path from a missing nested path, never for a bare repo" {
+  make_worktree
+  make_bare_worktree
+  . "$REPO/src/topics/rela/lib/guard.sh"
+  cd "$WORK/client-wt/src"
+  run rela_primary_checkout "missing/deeper/new.ts"
+  [ "$status" -eq 0 ]
+  [[ "$output" == /* ]]
+  [ "$(cd "$output" && pwd -P)" = "$(cd "$WORK/client" && pwd -P)" ]
+
+  run rela_primary_checkout "$WORK/client/src"
+  [ "$status" -eq 1 ]
+  run rela_primary_checkout "$WORK/bare-wt"
+  [ "$status" -eq 1 ]
+
+  rm "$RELA_GUARD_JS"
+  run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(hook_input "$WORK/open" "$WORK/client-wt/src/a/b/new.ts")"
+  [ "$status" -eq 2 ]
+  run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(hook_input "$WORK/bare-wt" "$WORK/bare-wt/x.ts")"
+  [ "$status" -eq 0 ]
+}
+
+@test "hermes plugin: checks absolute paths in a terminal command, blocking a denied checkout" {
+  command -v python3 >/dev/null || skip "python3 not installed"
+  STUB_GUARD_EXIT=1 TERMINAL_CWD="$WORK/open" run hermes <<EOF
+print(json.dumps(plugin.pre_tool_call(tool_name="terminal", args={"command": "cd $WORK/client && rg foo '$WORK/client/src' | cat \"$WORK/client/a.ts\""})))
+EOF
+  [ "$output" = '{"action": "block", "message": "rela guard: stub denial"}' ]
+  run guard_paths
+  [ "$output" = "$(printf '%s\n' "$WORK/client" "$WORK/client/src" "$WORK/client/a.ts")" ]
+
+  rm "$RELA_GUARD_JS"
+  for command in "cat $WORK/client/a.ts" "rg foo $WORK/client" "cd $WORK/client"; do
+    TERMINAL_CWD="$WORK/open" run hermes <<EOF
+print(plugin.pre_tool_call(tool_name="terminal", args={"command": "$command"})["message"])
+EOF
+    [[ "$output" == *"hermes is denied: $WORK/client/.context/policy.yaml applies here"* ]]
+  done
+  TERMINAL_CWD="$WORK/open" run hermes <<EOF
+print(plugin.pre_tool_call(tool_name="terminal", args={"command": "cat $WORK/open/a.ts ~/x --out=/tmp/y"}))
+EOF
+  [ "$output" = "None" ]
+}
+
+@test "hermes plugin: a hanging guard times out and fails closed under a policy" {
+  command -v python3 >/dev/null || skip "python3 not installed"
+  hanging_guard
+  RELA_GUARD_TIMEOUT=1 TERMINAL_CWD="$WORK/client" run hermes <<'EOF'
+print(plugin.pre_tool_call(tool_name="terminal", args={})["message"])
+EOF
+  [[ "$output" == *"hermes is denied: "*"did not run (TimeoutExpired), so failing closed"* ]]
+  RELA_GUARD_TIMEOUT=1 TERMINAL_CWD="$WORK/open" run hermes <<'EOF'
+print(plugin.pre_tool_call(tool_name="terminal", args={}))
+EOF
+  [ "$output" = "None" ]
+}
+
+@test "hermes plugin: with no git binary, or git failing, a linked worktree still fails closed under a policy" {
+  command -v python3 >/dev/null || skip "python3 not installed"
+  make_worktree
+  make_bare_worktree
+  rm "$RELA_GUARD_JS"
+  TERMINAL_CWD="$WORK/client-wt/src/new" run hermes <<'EOF'
+os.environ["PATH"] = "/nonexistent"
+print(plugin.pre_tool_call(tool_name="terminal", args={})["message"])
+EOF
+  [[ "$output" == *"hermes is denied: "*"/client/.context/policy.yaml applies here"* ]]
+
+  TERMINAL_CWD="$WORK/client-wt/src" run hermes <<'EOF'
+def failing_run(args, **kwargs):
+    raise plugin.subprocess.CalledProcessError(128, args)
+plugin.subprocess.run = failing_run
+print(plugin.pre_tool_call(tool_name="terminal", args={})["message"])
+EOF
+  [[ "$output" == *"hermes is denied: "*"/client/.context/policy.yaml applies here"* ]]
+
+  TERMINAL_CWD="$WORK/bare-wt" run hermes <<'EOF'
+os.environ["PATH"] = "/nonexistent"
+print(plugin._primary_checkout(plugin.Path(os.environ["TERMINAL_CWD"])), plugin.pre_tool_call(tool_name="terminal", args={}))
+EOF
+  [ "$output" = "None None" ]
+}
+
+@test "hermes plugin: logs one warning for an unguarded client checkout, never blocking" {
+  command -v python3 >/dev/null || skip "python3 not installed"
+  mkdir -p "$WORK/Clients/acme/site"
+  RELA_GUARD_CLIENTS_ROOT="$WORK/Clients" TERMINAL_CWD="$WORK/Clients/acme/site" run hermes <<'EOF'
+import logging
+logging.basicConfig(stream=sys.stdout, format="%(message)s")
+print(plugin.pre_tool_call(tool_name="terminal", args={}))
+print(plugin.pre_tool_call(tool_name="terminal", args={}))
+EOF
+  [ "$output" = "$(printf '%s\n' "rela guard: warning: no .context/policy.yaml covers $WORK/Clients/acme/site, so hermes is not guarded there" None None)" ]
+}

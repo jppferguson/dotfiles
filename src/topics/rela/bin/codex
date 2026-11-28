@@ -7,6 +7,7 @@ self_dir=$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 . "$self_dir/../lib/guard.sh"
 
 rela_guard codex "$PWD" || exit 1
+rela_unguarded_warning codex "$PWD" >&2
 
 IFS=: read -ra path_dirs <<< "$PATH"
 for dir in "${path_dirs[@]}"; do
