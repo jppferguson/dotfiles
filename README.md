@@ -110,7 +110,7 @@ The recognised file names are listed under Components below; the "Topic contract
 
 - **asdf** - Version manager for Node.js, Ruby, and other tools
 - **bash** - Bash shell configuration
-- **docker** - Adds Docker Desktop CLI tools to PATH
+- **docker** - Adds OrbStack CLI tools (docker, orb) to PATH
 - **duti** - Default application settings for file types on macOS
 - **ghostty** - Ghostty terminal configuration
 - **git** - Git configuration and custom commands

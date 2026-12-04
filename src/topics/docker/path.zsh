@@ -1,2 +1,2 @@
-# Docker Desktop CLI tools (docker, compose, credential helpers)
-export PATH="$PATH:$HOME/.docker/bin"
+# OrbStack CLI tools (docker, compose, orb, credential helpers)
+export PATH="$PATH:$HOME/.orbstack/bin"
