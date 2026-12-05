@@ -17,13 +17,15 @@ check_shellcheck () {
   # Left out because shellcheck cannot parse them: src/bin/git-wtf (Ruby),
   # src/functions/_brew (zsh completion) and src/functions/extract (zsh
   # autoload function). prezto is excluded except update.sh, whose zsh shebang
-  # is overridden by a shellcheck shell=bash directive.
+  # is overridden by a shellcheck shell=bash directive. The zsh/base16-*.sh
+  # theme scripts are vendored upstream code. Every other *.sh under
+  # src/topics is checked, so hooks, skill helpers and agent scripts are too.
   while IFS= read -r script
   do
     scripts+=("$script")
   done < <(
     find src/bin -type f ! -name git-wtf
-    find src/topics -name 'aliases.sh' -o -name 'install.sh' -o -name 'update.sh' -o -name 'set-*.sh' | grep -v prezto
+    find src/topics -name '*.sh' ! -path '*/prezto/*' ! -name 'base16-*.sh'
   )
   shellcheck --severity=warning \
     src/script/bootstrap src/script/install src/script/setup src/script/update \

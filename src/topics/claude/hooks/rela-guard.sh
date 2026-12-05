@@ -6,6 +6,7 @@
 
 guard_lib="${DOTFILES:-$HOME/.dotfiles}/src/topics/rela/lib/guard.sh"
 [ -f "$guard_lib" ] || exit 0
+# shellcheck source=src/topics/rela/lib/guard.sh
 . "$guard_lib"
 
 input=$(cat)
