@@ -2,13 +2,17 @@
 #
 # Removes the temp entries that test runs leak and never clean up. Run hourly
 # by the com.jppferguson.temp-sweeper LaunchAgent, which appends this output to
-# ~/Library/Logs/temp-sweeper.log. Only three shapes are swept, each once it has
+# ~/Library/Logs/temp-sweeper.log. Only these shapes are swept, each once it has
 # been idle past a threshold:
 #
 # - Vitest/Vite build dirs: 21-character nanoid names holding client/ or ssr/,
 #   in /private/tmp and the user temp dir, idle for 6 hours
 # - node-compile-cache in both roots, idle for a day or over 1G
 # - test fixtures with known prefixes, in the user temp dir only, idle for 2 days
+# - Codex CLI's per-run .com.openai.codex* entries, in the user temp dir only,
+#   idle for a day
+# - rela-registry*, zeb_def_ipc_* (stale Zed IPC sockets) and
+#   playwright_chromiumdev_profile* in both roots, idle for a day
 #
 # Idle means nothing anywhere inside the entry changed within the threshold, so
 # a long run that is still writing is never swept. Anything else is left alone,
@@ -17,7 +21,9 @@
 # Usage: sweep.sh [--dry-run]
 #
 set -euo pipefail
-shopt -s nullglob
+# dotglob so the hidden .com.openai.codex* entries are seen; no other rule
+# matches a name starting with a dot
+shopt -s nullglob dotglob
 
 dry_run=false
 case "${1:-}" in
@@ -38,6 +44,7 @@ cache_max_kb="${TEMP_SWEEPER_CACHE_MAX_KB:-$((1024 * 1024))}"
 
 nanoid_pattern='^[A-Za-z0-9_-]{21}$'
 fixture_prefixes=(wd- watchdog- doc-counts- swap-rate-streak- caddy-host- strip-build-)
+leak_prefixes=(rela-registry zeb_def_ipc_ playwright_chromiumdev_profile)
 
 removed_count=0
 failed_count=0
@@ -78,10 +85,12 @@ has_build_output() {
   return 1
 }
 
-has_fixture_prefix() {
-  local prefix
-  for prefix in "${fixture_prefixes[@]}"; do
-    if [[ $1 == "$prefix"* ]]; then
+# True when $1 starts with any of the remaining arguments
+has_prefix() {
+  local name="$1" prefix
+  shift
+  for prefix in "$@"; do
+    if [[ $name == "$prefix"* ]]; then
       return 0
     fi
   done
@@ -123,8 +132,13 @@ sweep_root() {
       if idle_for_minutes "$entry" $((6 * 60)); then
         sweep_entry "$entry"
       fi
-    elif [ "$root" = "$user_tmp" ] && has_fixture_prefix "$name"; then
+    elif [ "$root" = "$user_tmp" ] && has_prefix "$name" "${fixture_prefixes[@]}"; then
       if idle_for_minutes "$entry" $((2 * 24 * 60)); then
+        sweep_entry "$entry"
+      fi
+    elif { [ "$root" = "$user_tmp" ] && has_prefix "$name" .com.openai.codex; } ||
+      has_prefix "$name" "${leak_prefixes[@]}"; then
+      if idle_for_minutes "$entry" $((24 * 60)); then
         sweep_entry "$entry"
       fi
     fi

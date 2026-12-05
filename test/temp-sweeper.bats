@@ -184,6 +184,81 @@ nanoid2=abcdefghijklmnopqrstu
   refute_contains "removed $SYS_TMP"
 }
 
+@test "sweep: removes .com.openai.codex* entries idle for a day from the user temp dir only" {
+  mkdir -p "$USER_TMP/.com.openai.codex.stale-dir/sub"
+  echo x > "$USER_TMP/.com.openai.codex.stale-dir/sub/file"
+  echo x > "$USER_TMP/.com.openai.codexStaleFile"
+  echo x > "$USER_TMP/.com.openai.codex.fresh"
+  mkdir -p "$SYS_TMP/.com.openai.codex.stale"
+  mkdir -p "$USER_TMP/.com.openai.chatgpt" "$USER_TMP/.hidden"
+  age_hours "$USER_TMP" 25
+  age_hours "$SYS_TMP" 25
+  age_hours "$USER_TMP/.com.openai.codex.fresh" 23
+
+  run bash "$SWEEP"
+  [ "$status" -eq 0 ]
+  [ ! -e "$USER_TMP/.com.openai.codex.stale-dir" ]
+  [ ! -e "$USER_TMP/.com.openai.codexStaleFile" ]
+  [ -f "$USER_TMP/.com.openai.codex.fresh" ]
+  [ -d "$SYS_TMP/.com.openai.codex.stale" ]
+  [ -d "$USER_TMP/.com.openai.chatgpt" ]
+  [ -d "$USER_TMP/.hidden" ]
+  assert_contains "removed $USER_TMP/.com.openai.codex.stale-dir ("
+  assert_contains "removed $USER_TMP/.com.openai.codexStaleFile ("
+  assert_contains "removed 2 entries, freed "
+}
+
+@test "sweep: removes rela-registry, zeb_def_ipc_ and playwright profile entries idle for a day in both roots" {
+  local root name
+  for root in "$SYS_TMP" "$USER_TMP"; do
+    mkdir -p "$root/rela-registry-abc123/sub" "$root/playwright_chromiumdev_profile-XyZ/Default"
+    echo x > "$root/zeb_def_ipc_4242"
+    mkdir -p "$root/rela-registry-fresh"
+    # Near misses on each prefix
+    mkdir -p "$root/rela-regist" "$root/zed_ipc_4242" "$root/playwright_firefox_profile-XyZ"
+  done
+  age_hours "$SYS_TMP" 25
+  age_hours "$USER_TMP" 25
+  age_hours "$SYS_TMP/rela-registry-fresh" 23
+  age_hours "$USER_TMP/rela-registry-fresh" 23
+
+  run bash "$SWEEP"
+  [ "$status" -eq 0 ]
+  for root in "$SYS_TMP" "$USER_TMP"; do
+    for name in rela-registry-abc123 zeb_def_ipc_4242 playwright_chromiumdev_profile-XyZ; do
+      [ ! -e "$root/$name" ]
+      assert_contains "removed $root/$name ("
+    done
+    [ -d "$root/rela-registry-fresh" ]
+    [ -d "$root/rela-regist" ]
+    [ -d "$root/zed_ipc_4242" ]
+    [ -d "$root/playwright_firefox_profile-XyZ" ]
+  done
+  assert_contains "removed 6 entries, freed "
+}
+
+@test "sweep: --dry-run lists the new patterns with bytes and removes nothing" {
+  mkdir -p "$USER_TMP/.com.openai.codex.run" "$SYS_TMP/playwright_chromiumdev_profile-abc"
+  dd if=/dev/zero of="$USER_TMP/.com.openai.codex.run/blob" bs=1024 count=8 2>/dev/null
+  echo x > "$SYS_TMP/zeb_def_ipc_1"
+  echo x > "$USER_TMP/rela-registry-1"
+  age_hours "$USER_TMP" 25
+  age_hours "$SYS_TMP" 25
+
+  run bash "$SWEEP" --dry-run
+  [ "$status" -eq 0 ]
+  [ -f "$USER_TMP/.com.openai.codex.run/blob" ]
+  [ -d "$SYS_TMP/playwright_chromiumdev_profile-abc" ]
+  [ -f "$SYS_TMP/zeb_def_ipc_1" ]
+  [ -f "$USER_TMP/rela-registry-1" ]
+  assert_contains "would remove $USER_TMP/.com.openai.codex.run ("
+  assert_contains "would remove $SYS_TMP/playwright_chromiumdev_profile-abc ("
+  assert_contains "would remove $SYS_TMP/zeb_def_ipc_1 ("
+  assert_contains "would remove $USER_TMP/rela-registry-1 ("
+  assert_contains "dry run: would remove 4 entries, freeing "
+  refute_contains "removed "
+}
+
 @test "sweep: rejects unknown arguments" {
   run bash "$SWEEP" --force
   [ "$status" -eq 2 ]
