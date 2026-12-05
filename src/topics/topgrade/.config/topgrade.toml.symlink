@@ -11,7 +11,8 @@
 
 [misc]
 assume_yes = true
-# pnpm: Homebrew's pnpm, and nothing is installed globally with pnpm
+# pnpm: mise installs and upgrades pnpm, and nothing is installed globally
+# with pnpm
 # opencode, uv: installed and updated by Homebrew; topgrade can't parse
 # `opencode -v` and the uv step blocks on the cache lock held by long-running
 # uvx MCP servers, with no uv tools or managed Pythons to upgrade

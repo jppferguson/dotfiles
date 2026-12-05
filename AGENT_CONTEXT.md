@@ -151,7 +151,7 @@ bats test/functions.bats
 ## Package Management
 
 - **Primary**: Homebrew (see Brewfile.symlink)
-- **Node.js and other runtimes**: managed by mise; the global pins are shared by every machine in `src/topics/mise/.config/mise/config.toml.symlink` (Node and Rust are fuzzy, so each host may run a different 24.x / 1.x), and project `.tool-versions` or `mise.toml` files override them. Global npm CLIs go in the same file as `npm:` tools rather than `npm i -g`, since topgrade's `mise upgrade` + `mise prune` replaces the Node install
+- **Node.js and other runtimes**: managed by mise; the global pins are shared by every machine in `src/topics/mise/.config/mise/config.toml.symlink` (Node and Rust are fuzzy, so each host may run a different 24.x / 1.x), and project `.tool-versions` or `mise.toml` files override them. pnpm is mise's standalone build there too (it switches to a project's `packageManager` version itself). Global npm CLIs go in the same file as `npm:` tools rather than `npm i -g`, since topgrade's `mise upgrade` + `mise prune` replaces the Node install
 - **Updates**: topgrade updates all package managers at once; `topgrade.toml.symlink`'s `[commands]` block owns global npm package updates (`npm update --location global --force`) — `node/npm-global` and `node/update.sh` were removed as dead code, since `dot update` never called them
 
 ## Security & Configuration

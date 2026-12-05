@@ -12,6 +12,9 @@ ruby = "3.3.5"
 bundler = "2.5.23"
 cocoapods = "1.16.2"
 "gem:fastlane" = "2.241.2"
+# Standalone pnpm, not tied to a Node install; pnpm 10 switches to a project's
+# packageManager version itself
+pnpm = "10"
 
 # Global npm CLIs. Through the npm: backend each gets its own install, so they
 # survive the Node swap when topgrade runs `mise upgrade` then `mise prune`;
