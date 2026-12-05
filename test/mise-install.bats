@@ -31,6 +31,23 @@ STUB
   grep -q "mise install (in $HOME)" "$BATS_TEST_TMPDIR/mise.log"
 }
 
+@test "mise install.sh: links the tracked global config before installing" {
+  stub_mise "$STUBS/mise"
+  run bash "$REPO/src/topics/mise/install.sh"
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$HOME/.config/mise/config.toml")" = "$REPO/src/topics/mise/.config/mise/config.toml.symlink" ]
+}
+
+@test "mise install.sh: leaves an existing real config alone and warns" {
+  stub_mise "$STUBS/mise"
+  mkdir -p "$HOME/.config/mise"
+  echo '[tools]' > "$HOME/.config/mise/config.toml"
+  run bash "$REPO/src/topics/mise/install.sh"
+  [ "$status" -eq 0 ]
+  [ ! -L "$HOME/.config/mise/config.toml" ]
+  [[ "$output" == *"run \`dot symlink\`"* ]]
+}
+
 @test "mise install.sh: leaves a symlinked ~/.tool-versions in place" {
   stub_mise "$STUBS/mise"
   echo "node 24" > "$BATS_TEST_TMPDIR/pins"

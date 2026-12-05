@@ -37,6 +37,17 @@ if [ -z "$mise_bin" ]; then
 fi
 
 if [ -n "$mise_bin" ]; then
+  # Link the tracked global pins here too, so this works without a separate
+  # `dot symlink`; without them mise install has nothing to install
+  mise_config="$HOME/.config/mise/config.toml"
+  if [ ! -e "$mise_config" ] && [ ! -L "$mise_config" ]; then
+    mkdir -p "${mise_config%/*}"
+    ln -s "$DOTFILES/src/topics/mise/.config/mise/config.toml.symlink" "$mise_config"
+    info "Linked $mise_config"
+  elif [ ! -L "$mise_config" ]; then
+    print_warning "$mise_config is a real file, not the tracked pins: run \`dot symlink\` to resolve it"
+  fi
+
   # A plain ~/.tool-versions left over from asdf would override the tracked
   # global config for everything under $HOME
   if [ -f "$HOME/.tool-versions" ] && [ ! -L "$HOME/.tool-versions" ]; then
@@ -46,4 +57,4 @@ if [ -n "$mise_bin" ]; then
   (cd "$HOME" && "$mise_bin" install)
 fi
 
-unset mise_bin mise_arch
+unset mise_bin mise_arch mise_config
