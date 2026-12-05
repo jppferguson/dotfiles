@@ -1,0 +1,18 @@
+# atuin config, linked to ~/.config/atuin/config.toml by `dot symlink`.
+# Shared by every machine, so nothing here is host-specific or secret: the
+# login session and encryption key live in ~/.local/share/atuin.
+#
+# Key bindings are set by the init flags in completion.zsh, not here: Ctrl-R
+# opens atuin, the up-arrow stays with prezto's history-substring-search.
+# Every other option keeps atuin's default; see
+# https://docs.atuin.sh/configuration/config/
+
+# The default hosted sync server. Self-hosting on the Pi would change this.
+# sync_address = "https://api.atuin.sh"
+
+# Homebrew (via topgrade) handles upgrades on the Macs
+update_check = false
+
+# Put the chosen command on the prompt to edit or confirm rather than running
+# it straight away, matching zsh's HIST_VERIFY in zsh/config.zsh
+enter_accept = false

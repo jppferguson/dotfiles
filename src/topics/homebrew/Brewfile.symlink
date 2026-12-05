@@ -15,6 +15,9 @@ brew 'markdownlint-cli2'
 brew 'shellcheck'
 brew 'topgrade'
 
+# Shell history synced across machines (config in the atuin topic)
+brew 'atuin'
+
 # Package management
 brew 'mise'
 # Pythons that mise builds from source link against it for hashlib's blake2; without it listed here

@@ -5,6 +5,11 @@ live here rather than in the doto backlog.
 
 ## Apply on existing machines (one-off, manual)
 
+- atuin shell history (each machine, after `dot install atuin` and
+  `dot symlink`): register on the first machine and log in with its key on the
+  others, then `atuin import auto`. The exact commands are in
+  `src/topics/atuin/completion.zsh`.
+
 The defaults changes only affect future `dot macos` runs; already-applied
 settings need reverting by hand:
 
