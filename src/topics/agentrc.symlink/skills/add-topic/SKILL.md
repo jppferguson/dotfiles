@@ -24,7 +24,7 @@ What each file in a topic does, and what picks it up. Only create the files the 
 Notes:
 
 - `path.zsh` files are zsh-only; bash never loads them. That is acceptable (zsh is the login shell); don't duplicate PATH lines into bash files unless asked.
-- Because `path.zsh` runs alphabetically, `homebrew/path.zsh` prepends after `asdf/path.zsh`; `zshrc.symlink` re-asserts asdf shims afterwards. Prepend for tools that should win, append (`$PATH:...`) for tools that should lose to brew/asdf.
+- Because `path.zsh` runs alphabetically, `homebrew/path.zsh` prepends before most topics; `mise/path.zsh` puts mise-managed versions ahead of everything from a prompt hook. Prepend for tools that should win over brew, append (`$PATH:...`) for tools that should lose to brew and mise.
 - Use `$HOME`, never a literal `/Users/<name>` path. Installers (Docker Desktop, Kimi, etc.) inject hardcoded PATH lines into `zprofile`/`zshrc`/`bash_profile`; the fix is a topic `path.zsh` plus removing the injected lines, as the `docker` and `kimi-code` topics do.
 - A topic can be just a `path.zsh` (see `bun`, `docker`, `kimi-code`). That is a valid, complete topic.
 - `install.sh` and `update.sh` are independent and both optional. Most topics ship neither (shell-only), some only `install.sh` (`herdr`, `hammerspoon`, `z`), and a topic with both keeps them paired (`vs-code`, `fonts`). Don't add an `update.sh` that `dot update` will never run: either register it in `topgrade.toml.symlink`'s `[commands]` block, as `vs-code` does, or leave it out.

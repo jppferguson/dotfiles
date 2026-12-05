@@ -45,7 +45,7 @@ composer.phar
 # Python - compiled files
 *.pyc
 
-# asdf
+# mise
 .tool-versions
 
 # AI

@@ -16,8 +16,8 @@ brew 'shellcheck'
 brew 'topgrade'
 
 # Package management
-brew 'asdf'
-# asdf Pythons link against it for hashlib's blake2; without it listed here
+brew 'mise'
+# Pythons that mise builds from source link against it for hashlib's blake2; without it listed here
 # `brew autoremove` drops it and pip logs blake2b/blake2s errors
 brew 'libb2'
 

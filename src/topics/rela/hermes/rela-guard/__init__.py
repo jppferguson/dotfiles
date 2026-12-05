@@ -176,8 +176,8 @@ def _node() -> Optional[str]:
     explicit = os.environ.get("RELA_GUARD_NODE")
     if explicit:
         return explicit
-    # A launchd daemon's PATH often lacks asdf, so fall back to its shims explicitly.
-    return shutil.which("node") or shutil.which("node", path=str(Path.home() / ".asdf/shims"))
+    # A launchd daemon's PATH often lacks mise, so fall back to its shims explicitly.
+    return shutil.which("node") or shutil.which("node", path=str(Path.home() / ".local/share/mise/shims"))
 
 
 def check(cwd: str, paths: list[str], vendor: str) -> Optional[str]:

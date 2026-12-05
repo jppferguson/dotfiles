@@ -40,3 +40,20 @@ if [[ -a ~/.profile ]]
 then
   source ~/.profile
 fi
+
+# mise puts the pinned Node and other tools on PATH. It runs last so nothing
+# sourced above (~/.profile, ~/.commonrc) shadows it, and looks in Homebrew's
+# bin dir and ~/.local/bin (Linux installs) too, since bash may not have them
+# on PATH. Its dir goes on PATH first: otherwise activate prepends that dir
+# ahead of the tools, and Homebrew's node would win
+for mise_bin in "$(command -v mise)" /opt/homebrew/bin/mise "$HOME/.local/bin/mise"; do
+  if [ -x "$mise_bin" ]; then
+    case ":$PATH:" in
+      *":${mise_bin%/*}:"*) ;;
+      *) PATH="${mise_bin%/*}:$PATH" ;;
+    esac
+    eval "$("$mise_bin" activate bash)"
+    break
+  fi
+done
+unset mise_bin

@@ -13,7 +13,7 @@ Instructions for all AI coding agents (Claude Code, Codex, Gemini, OpenCode, etc
 - Supabase (Postgres, RLS, migrations) and Sentry on client projects
 - Sanity CMS and Storybook on some projects; WordPress/PHP/ACF on legacy client sites
 - Package manager varies per project: check the lockfile before running anything (yarn on most client work, pnpm on newer projects). Never mix.
-- Node versions managed via asdf
+- Node versions managed via mise
 
 ## Task management
 

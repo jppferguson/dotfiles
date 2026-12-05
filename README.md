@@ -108,7 +108,6 @@ The recognised file names are listed under Components below; the "Topic contract
 
 ### Key Topics Included
 
-- **asdf** - Version manager for Node.js, Ruby, and other tools
 - **bash** - Bash shell configuration
 - **docker** - Adds OrbStack CLI tools (docker, orb) to PATH
 - **duti** - Default application settings for file types on macOS
@@ -119,6 +118,7 @@ The recognised file names are listed under Components below; the "Topic contract
 - **homebrew** - Package management via Brewfile; put apps that only belong on one machine in a gitignored `src/topics/homebrew/Brewfile.local` (same syntax), which `dot install homebrew`, `src/script/update` and `dot update` (via a topgrade command) apply after the shared Brewfile
 - **kimi-code** - Adds the Kimi Code CLI to PATH
 - **macos** - macOS system defaults (YAML-based configuration)
+- **mise** - Version manager for Node.js, Ruby and other tools: global pins and npm CLIs in `.config/mise/config.toml.symlink`, and `dot install mise` to install mise and the pinned tools
 - **node** - Node.js aliases
 - **prezto** - Zsh framework configuration
 - **rela** - Rela local agent guard: a `codex` wrapper, a Claude Code hook and a Hermes plugin that refuse to run where a checkout's `.context/policy.yaml` denies the agent

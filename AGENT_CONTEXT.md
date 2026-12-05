@@ -20,7 +20,7 @@ Each directory in `src/topics/<name>/` is a topic. These are the file names the 
 
 | File | Read by | When it runs | Shell |
 | --- | --- | --- | --- |
-| `path.zsh` | `zsh/zshrc.symlink` | First of the zsh files, in alphabetical topic order (`zshrc.symlink` then re-asserts the asdf shims at the front of PATH) | zsh only |
+| `path.zsh` | `zsh/zshrc.symlink` | First of the zsh files, in alphabetical topic order (`mise/path.zsh` keeps mise-managed versions ahead of anything prepended later, from a prompt hook) | zsh only |
 | `*.zsh` (any other name) | `zsh/zshrc.symlink` | After every `path.zsh` and before the completions, in alphabetical order | zsh only |
 | `completion.zsh` | `zsh/zshrc.symlink` | Last of the zsh files, after compinit | zsh only |
 | `aliases.sh` | `loadAllAliases` in `src/functions/common`, called by `zsh/zshrc.symlink` and `bash/bash_profile.symlink` | At shell start, after the zsh files | zsh and bash; the only per-topic file bash reads, so use it for anything bash needs (bash also sources `~/.aliases` and `~/.functions`, linked from `bash/aliases.symlink` and `bash/functions.symlink`) |
@@ -32,8 +32,8 @@ Each directory in `src/topics/<name>/` is a topic. These are the file names the 
 
 Topics do not have to supply both scripts. In the current tree:
 
-- Many topics ship no install or update script, because the tool is installed elsewhere or the topic is only shell config: `bun` (`path.zsh`, `completion.zsh`), `pnpm`, `php`, `docker` and `kimi-code` (`path.zsh` only), `git` and `system` (aliases and shell config), `node`, `asdf`, `bash`, `zsh`.
-- Install-only topics are never touched by an update: `agentrc.symlink`, `hammerspoon`, `herdr`, `rela`, `z`.
+- Many topics ship no install or update script, because the tool is installed elsewhere or the topic is only shell config: `bun` (`path.zsh`, `completion.zsh`), `pnpm`, `php`, `docker` and `kimi-code` (`path.zsh` only), `git` and `system` (aliases and shell config), `node`, `bash`, `zsh`.
+- Install-only topics are never touched by an update: `agentrc.symlink`, `hammerspoon`, `herdr`, `mise` (topgrade's built-in mise step upgrades the tools), `rela`, `z`.
 - Topics with both scripts pair them: `claude`, `duti`, `fonts`, `homebrew`, `macos`, `prezto`, `vs-code`.
 - No topic is update-only. `node` has only `aliases.sh` and no scripts, so there is no `dot install node`; global npm packages are updated by topgrade.
 - `set-*.sh` files (in `macos`) are helpers called from a topic's own scripts, except `set-dock.sh`, which `dot dock` sources directly, so changing it changes that command.
@@ -46,7 +46,7 @@ Topics do not have to supply both scripts. In the current tree:
 - `macos/` - macOS defaults in YAML format
 - `vs-code/` - VS Code settings and keybindings, plus the tracked extension list (`extensions.txt`, installed by `install.sh`, drift shown by `update.sh`)
 - `node/` - Node.js aliases
-- `asdf/` - Version management for Node.js and other tools
+- `mise/` - Version management for Node.js and other tools (global pins in `.config/mise/config.toml.symlink`)
 - `ssh/` - Shared `~/.ssh/config` (linked from `.ssh/config.symlink`); private hosts go in the untracked `~/.ssh/config.local`, and `install.sh` creates `~/.ssh/sockets` for connection multiplexing
 
 ## Key Commands & Workflows
@@ -151,7 +151,7 @@ bats test/functions.bats
 ## Package Management
 
 - **Primary**: Homebrew (see Brewfile.symlink)
-- **Node.js and other runtimes**: managed by asdf; the versions are pinned per machine in `~/.tool-versions` (which differs between machines), so check that file rather than relying on a version written here
+- **Node.js and other runtimes**: managed by mise; the global pins are shared by every machine in `src/topics/mise/.config/mise/config.toml.symlink` (Node and Rust are fuzzy, so each host may run a different 24.x / 1.x), and project `.tool-versions` or `mise.toml` files override them. Global npm CLIs go in the same file as `npm:` tools rather than `npm i -g`, since topgrade's `mise upgrade` + `mise prune` replaces the Node install
 - **Updates**: topgrade updates all package managers at once; `topgrade.toml.symlink`'s `[commands]` block owns global npm package updates (`npm update --location global --force`) — `node/npm-global` and `node/update.sh` were removed as dead code, since `dot update` never called them
 
 ## Security & Configuration

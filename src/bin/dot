@@ -161,9 +161,9 @@ sub_update () {
     sudo find "$brew_prefix" ! -user "$USER" -exec chown -h "$USER":admin {} +
   fi
 
-  # Global npm/corepack installs don't regenerate asdf shims, so topgrade's
-  # `pnpm update -g` fails with "No version is set" until they are rebuilt
-  command -v asdf > /dev/null && asdf reshim
+  # Global npm/corepack installs don't regenerate mise's shims, which shells
+  # outside an interactive zsh (LaunchAgents, `env -i`) rely on
+  command -v mise > /dev/null && mise reshim
   topgrade
 }
 

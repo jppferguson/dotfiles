@@ -1,0 +1,24 @@
+# Global tool versions, shared by every machine. Project .tool-versions and
+# mise.toml files override these. node and rust are fuzzy: each host uses the
+# newest installed 24.x / 1.x, so the Mac Mini's pm2 fleet keeps its Node 24
+# (better-sqlite3 is built against the Node 24 ABI) without a forced bump.
+[tools]
+node = "24"
+bun = "1.4.5"
+rust = "1"
+python = "3.13.1t"
+java = "zulu-17.54.21"
+ruby = "3.3.5"
+bundler = "2.5.23"
+cocoapods = "1.16.2"
+"gem:fastlane" = "2.241.2"
+
+# Global npm CLIs. Through the npm: backend each gets its own install, so they
+# survive the Node swap when topgrade runs `mise upgrade` then `mise prune`;
+# install CLIs here rather than with `npm i -g`
+"npm:@google/gemini-cli" = "latest"
+"npm:@mariozechner/pi-coding-agent" = "latest"
+"npm:@openai/codex" = "latest"
+"npm:ccusage" = "latest"
+"npm:eas-cli" = "latest"
+"npm:puppeteer-mcp-server" = "latest"

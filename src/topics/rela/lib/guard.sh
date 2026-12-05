@@ -87,7 +87,7 @@ rela_guard() {
     for target in "$@"; do args+=(--path "$target"); done
 
     if [ -f "$RELA_GUARD_JS" ]; then
-        # Run node from the guard's own directory so asdf picks personal-os's pinned Node, not the checkout's.
+        # Run node from the guard's own directory so mise picks personal-os's pinned Node, not the checkout's.
         local started=$SECONDS
         rela_run_guard "${args[@]}"
         status=$?

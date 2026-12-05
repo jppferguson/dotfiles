@@ -1,4 +1,4 @@
-# Running these as root leaves root-owned files in /opt/homebrew (or asdf's
+# Running these as root leaves root-owned files in /opt/homebrew (or mise's
 # installs), which later breaks `brew cleanup` and upgrades. `function` syntax
 # avoids prezto's `sudo` alias expanding inside the definition.
 function sudo {
