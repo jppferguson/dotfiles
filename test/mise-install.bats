@@ -31,6 +31,13 @@ STUB
   grep -q "mise install (in $HOME)" "$BATS_TEST_TMPDIR/mise.log"
 }
 
+@test "mise install.sh: installs the repo's validate tools from \$DOTFILES" {
+  stub_mise "$STUBS/mise"
+  run bash "$REPO/src/topics/mise/install.sh"
+  [ "$status" -eq 0 ]
+  grep -q "mise install (in $REPO)" "$BATS_TEST_TMPDIR/mise.log"
+}
+
 @test "mise install.sh: links the tracked global config before installing" {
   stub_mise "$STUBS/mise"
   run bash "$REPO/src/topics/mise/install.sh"

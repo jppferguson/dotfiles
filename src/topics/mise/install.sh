@@ -55,6 +55,8 @@ if [ -n "$mise_bin" ]; then
     info "Moved ~/.tool-versions to ~/.tool-versions.asdf-backup"
   fi
   (cd "$HOME" && "$mise_bin" install)
+  # The repo's own mise.toml pins the tools dot validate needs
+  (cd "$DOTFILES" && "$mise_bin" install)
 fi
 
 unset mise_bin mise_arch mise_config

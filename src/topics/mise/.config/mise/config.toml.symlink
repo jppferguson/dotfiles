@@ -12,6 +12,9 @@ ruby = "3.3.5"
 bundler = "2.5.23"
 cocoapods = "1.16.2"
 "gem:fastlane" = "2.241.2"
+# Classic yarn for client projects; it hands off to a Berry project's yarnPath
+# itself
+yarn = "1.22.22"
 # Standalone pnpm, not tied to a Node install; pnpm 10 switches to a project's
 # packageManager version itself
 pnpm = "10"
@@ -25,3 +28,7 @@ pnpm = "10"
 "npm:ccusage" = "latest"
 "npm:eas-cli" = "latest"
 "npm:puppeteer-mcp-server" = "latest"
+
+[settings]
+# Client repos often pin Node in .nvmrc or .node-version rather than a mise file
+idiomatic_version_file_enable_tools = ["node"]

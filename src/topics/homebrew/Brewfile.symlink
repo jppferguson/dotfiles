@@ -5,14 +5,11 @@ brew "dsully/tap/macos-defaults"
 brew "mas"
 
 # System tools
-brew 'bats-core'
 brew 'coreutils'
 brew 'dockutil'
 brew 'duti'
 brew 'gitleaks'
 brew 'jq'
-brew 'markdownlint-cli2'
-brew 'shellcheck'
 brew 'topgrade'
 
 # Shell history synced across machines (config in the atuin topic)

@@ -1,0 +1,9 @@
+# Tools the repo's own checks need (dot validate, src/script/test, CI and
+# src/script/test-linux). Pinned so every machine and CI run the same versions.
+# gitleaks also stays in the Brewfile, since the global pre-commit hook needs
+# it in every repo and in GUI git clients that never load mise
+[tools]
+bats = "1.14.0"
+gitleaks = "8.30.1"
+markdownlint-cli2 = "0.23.3"
+shellcheck = "0.11.0"

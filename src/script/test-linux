@@ -15,10 +15,10 @@ if ! docker info > /dev/null 2>&1; then
   exit 1
 fi
 
-# Same version CI installs, read from the workflow so the two cannot drift
-gitleaks_version=$(sed -n 's/^ *GITLEAKS_VERSION: *//p' "$DOTFILES/.github/workflows/tests.yml")
+# Same version CI installs, read from mise.toml so the two cannot drift
+gitleaks_version=$(sed -n 's/^gitleaks = "\(.*\)"$/\1/p' "$DOTFILES/mise.toml")
 if [ -z "$gitleaks_version" ]; then
-  echo "test-linux: no GITLEAKS_VERSION in .github/workflows/tests.yml" >&2
+  echo "test-linux: no gitleaks pin in mise.toml" >&2
   exit 1
 fi
 
