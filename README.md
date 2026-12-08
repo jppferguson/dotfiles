@@ -121,6 +121,7 @@ The recognised file names are listed under Components below; the "Topic contract
 - **mise** - Version manager for Node.js, Ruby and other tools: global pins and npm CLIs in `.config/mise/config.toml.symlink`, and `dot install mise` to install mise and the pinned tools
 - **node** - Node.js aliases
 - **prezto** - Zsh framework configuration
+- **private-backup** - LaunchAgent that backs up files with private values (the files listed in `paths.txt`, such as Claude Desktop's MCP config) to the private `dotfiles-private` repo under `machines/<LocalHostName>/`, so each machine keeps its own history
 - **rela** - Rela local agent guard: a `codex` wrapper, a Claude Code hook and a Hermes plugin that refuse to run where a checkout's `.context/policy.yaml` denies the agent
 - **ssh** - Shared SSH client config with an untracked `~/.ssh/config.local` for private hosts
 - **topgrade** - Tool for updating all package managers at once

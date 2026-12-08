@@ -1,0 +1,5 @@
+# Files backed up to the private dotfiles repo, one per line, relative to $HOME.
+# Each machine commits its own copies under machines/<LocalHostName>/, so the
+# files can differ between machines. Re-run `dot install private-backup` after
+# editing this list so the LaunchAgent watches the new paths.
+Library/Application Support/Claude/claude_desktop_config.json
