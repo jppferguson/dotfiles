@@ -40,13 +40,11 @@ done
 
 # What merge-settings.sh would write right now, key-sorted for comparison
 expected_settings() {
-    if [ -f "$DOTFILES_CLAUDE/settings.local.json" ]; then
-        # One jq call, so invalid JSON in either file is a non-zero exit
-        # rather than empty output from the second stage of a pipe
-        jq -S -s '.[0] * .[1]' "$DOTFILES_CLAUDE/settings.json" "$DOTFILES_CLAUDE/settings.local.json"
-    else
-        jq -S . "$DOTFILES_CLAUDE/settings.json"
-    fi
+    # The merge itself lives in merge-settings.sh; a failure there (invalid
+    # JSON in either file) is a non-zero exit, not empty output
+    local merged
+    merged="$(bash "$DOTFILES_CLAUDE/merge-settings.sh" --print)" || return 1
+    printf '%s' "$merged" | jq -S .
 }
 
 show_settings_status() {

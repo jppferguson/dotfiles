@@ -33,5 +33,14 @@ settings need reverting by hand:
       autoLoginUser: <your-username>
   ```
 
+- Claude settings hooks (each machine with a `src/topics/claude/settings.local.json`,
+  MacBook Pro and Mac mini): hook arrays are now concatenated (public entries,
+  then local) rather than replaced. In the overlay, delete any hook entry that
+  duplicates a public one (`rela-guard.sh`, `session-start-title.sh`,
+  `user-prompt-title.sh`; quoting differs, so each would run twice). Keep
+  machine-only entries such as herdr and Orca. Then `dot claude sync`; the
+  previous live file is backed up under `~/.claude/backups/`. Check:
+  `jq '[.hooks.PreToolUse[].hooks[].command | select(test("rela-guard"))] | length' ~/.claude/settings.json`
+  prints 1 and `dot claude status` is all ok.
 - If the LocalStack token in `~/.localrc` was ever live, rotate it and delete
   the commented-out line (it was never committed, this is just hygiene).

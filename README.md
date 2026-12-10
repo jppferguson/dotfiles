@@ -140,7 +140,7 @@ Two topics manage AI coding agent configuration, wired into place with per-item 
 `src/topics/claude/install.sh` symlinks individual items into `~/.claude` (never the whole directory, which holds runtime state):
 
 - `~/.claude/statusline.sh`, `agents/` → `src/topics/claude/`
-- `~/.claude/settings.json` is a generated merge of `settings.json` and the gitignored `settings.local.json` (see `merge-settings.sh`), kept current by a `claude-settings-sync` LaunchAgent whose plist is rendered from `com.jppferguson.claude-settings-sync.plist.template` into `~/Library/LaunchAgents/`
+- `~/.claude/settings.json` is a generated merge of `settings.json` and the gitignored `settings.local.json` (see `merge-settings.sh`; local wins on collisions, except that each hook event's array is the public entries followed by the local ones, so a machine can add hooks but not drop a public one), kept current by a `claude-settings-sync` LaunchAgent whose plist is rendered from `com.jppferguson.claude-settings-sync.plist.template` into `~/Library/LaunchAgents/`
 - `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.config/opencode/AGENTS.md` → `src/topics/agentrc.symlink/AGENTS.md`
 - `~/.claude/skills/<name>` → `src/topics/agentrc.symlink/skills/<name>` (individual links; the skills directory itself stays real because other tools install skills there too)
 

@@ -45,23 +45,20 @@ link_item() {
 }
 
 # True when the live settings.json is identical (after jq -S normalisation) to
-# the merge merge-settings.sh is about to write. Uses the same expression.
+# the merge merge-settings.sh is about to write (asked of it via --print).
 live_matches_merge() {
     local live="$1"
     local merged
 
-    if [ -f "$DOTFILES_CLAUDE/settings.local.json" ]; then
-        merged=$(jq -S -s '.[0] * .[1]' "$DOTFILES_CLAUDE/settings.json" "$DOTFILES_CLAUDE/settings.local.json") || return 1
-    else
-        merged=$(jq -S . "$DOTFILES_CLAUDE/settings.json") || return 1
-    fi
+    merged=$(bash "$DOTFILES_CLAUDE/merge-settings.sh" --print | jq -S .) || return 1
     [ "$(jq -S . "$live" 2>/dev/null)" = "$merged" ]
 }
 
 # settings.json is a merge, not a symlink: src/topics/claude/settings.local.json
 # is a gitignored, per-machine overlay (PATH, worktree dirs, autoMode infra
 # notes) that must never reach the public repo. If present, it's deep-merged
-# over the public settings.json (local wins) into a generated ~/.claude/settings.json
+# over the public settings.json (local wins, except that each hook event's
+# array is the public entries followed by the local ones) into a generated ~/.claude/settings.json
 # by merge-settings.sh, kept live thereafter by the claude-settings-sync
 # LaunchAgent installed below (WatchPaths on both source files - editing
 # either one re-merges within seconds, no manual re-run needed). The one

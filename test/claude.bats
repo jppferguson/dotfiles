@@ -317,3 +317,39 @@ refute_contains () {
   plain=$(plain_output)
   [ "${plain#*"$1"}" = "$plain" ] || { echo "expected output not to contain: $1"; echo "$plain"; return 1; }
 }
+
+@test "merge: concatenates hook arrays per event, public entries first" {
+  echo '{"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "rela-guard"}]}], "UserPromptSubmit": [{"matcher": "*", "hooks": [{"type": "command", "command": "rela-guard"}]}]}}' > "$TOPIC/settings.json"
+  echo '{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "local-pre"}]}], "UserPromptSubmit": [{"matcher": "*", "hooks": [{"type": "command", "command": "local-prompt"}]}]}}' > "$TOPIC/settings.local.json"
+  run bash "$TOPIC/merge-settings.sh" --print
+  [ "$status" -eq 0 ]
+  [ "$(echo "$output" | jq -c '[.hooks.PreToolUse[].hooks[].command]')" = '["rela-guard","local-pre"]' ]
+  [ "$(echo "$output" | jq -c '[.hooks.UserPromptSubmit[].hooks[].command]')" = '["rela-guard","local-prompt"]' ]
+}
+
+@test "merge: non-hook keys still merge with local winning, and a local-only hook event survives" {
+  echo '{"model": "opus", "env": {"A": "public", "C": "public"}, "hooks": {"PreToolUse": [{"matcher": "*", "hooks": []}]}}' > "$TOPIC/settings.json"
+  echo '{"model": "sonnet", "env": {"A": "local"}, "hooks": {"Stop": [{"matcher": "*", "hooks": [{"type": "command", "command": "local-stop"}]}]}}' > "$TOPIC/settings.local.json"
+  run bash "$TOPIC/merge-settings.sh" --print
+  [ "$status" -eq 0 ]
+  [ "$(echo "$output" | jq -r .model)" = sonnet ]
+  [ "$(echo "$output" | jq -c .env)" = '{"A":"local","C":"public"}' ]
+  [ "$(echo "$output" | jq -c '[.hooks.Stop[].hooks[].command]')" = '["local-stop"]' ]
+  [ "$(echo "$output" | jq '.hooks.PreToolUse | length')" -eq 1 ]
+}
+
+@test "merge: --print writes nothing to the live settings.json" {
+  echo '{"model": "stale"}' > "$HOME/.claude/settings.json"
+  run bash "$TOPIC/merge-settings.sh" --print
+  [ "$status" -eq 0 ]
+  [ "$(jq -r .model "$HOME/.claude/settings.json")" = stale ]
+}
+
+@test "status: reports ok right after a merge where both files define the same hook event" {
+  echo '{"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "rela-guard"}]}]}}' > "$TOPIC/settings.json"
+  echo '{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "local-pre"}]}]}}' > "$TOPIC/settings.local.json"
+  bash "$TOPIC/merge-settings.sh"
+  [ "$(jq '.hooks.PreToolUse | length' "$HOME/.claude/settings.json")" -eq 2 ]
+  run bash "$TOPIC/update.sh" status
+  assert_contains "ok      $HOME/.claude/settings.json"
+}
