@@ -1,4 +1,5 @@
 tap 'dsully/tap'
+tap 'stripe/stripe-cli'
 brew "dsully/tap/macos-defaults", trusted: true
 
 # Allow installing from Mac App Store
@@ -52,7 +53,13 @@ mas 'Toggl Track', id: 1291898086
 cask 'hammerspoon'
 
 # Dev
+brew 'composer'
 brew 'gh'
+brew 'mailpit'
+brew 'mkcert'
+brew 'stripe/stripe-cli/stripe'
+brew 'supabase'
+brew 'wp-cli'
 cask 'android-studio'
 cask 'claude'
 cask 'codex'
