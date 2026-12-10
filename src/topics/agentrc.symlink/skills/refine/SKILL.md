@@ -122,7 +122,7 @@ For each task:
 3. Break down l/xl work as the guidelines describe (`break_down_task` with `refinePass: true`, `linkChain: false`).
 4. `add_comment` with a short refinement note: the Rela entries and code the refinement relied on, which reviewer findings were accepted, which were rejected and why, and any open questions. End it with the `Rela snapshot:` line, so `next-task` and `queue-run` can tell later whether the direction has moved since.
 
-Never approve tasks. A human gates approval.
+Never approve tasks. A human gates approval. Personal OS's `refine_task` can approve as a side effect (`system:auto-approve`) when the review level is `none` or `glance`, effort is `xs`, `s` or `m`, no risk tag applies, there are at least 2 ACs and no unmet external requirement, and the project has `autoPickupEnabled` and `canAutoApprove`; a child of an approved parent or epic inherits approval. Personal OS's `/refine` accepts that, but when a run's instructions say to file tasks unapproved (an `/overnight` fallback item), pass `skipAutoApprove: true` and read `refinementStatus` back. An approval from a `human:*` actor afterwards is the human's decision: never reset it.
 
 ## Step 8: Report
 
