@@ -158,6 +158,7 @@ bats test/functions.bats
 
 - Treat dotfiles as public: never commit secrets or machine-specific tokens
 - Use `~/.localrc` for local machine-specific configuration (not in git)
+- Config files that hold private values and should still have history (such as Claude Desktop's MCP config with its tokens) belong in the private `dotfiles-private` repo: add their `$HOME`-relative path to `src/topics/private-backup/paths.txt` and run `dot install private-backup`, rather than tracking them here
 - Claude/agent assets are symlinked live: `~/.claude/*` items link into `src/topics/claude/` (except `~/.claude/settings.json`, a generated merge of `settings.json` and the gitignored `settings.local.json`, re-merged by a LaunchAgent rendered from `com.jppferguson.claude-settings-sync.plist.template`), and `~/.agentrc` links to `src/topics/agentrc.symlink/` (shared cross-agent config: AGENTS.md, skills, standards). Edits apply immediately; run `dot claude status` to verify link health, `dot claude sync` only to repair links
 - Review `zsh/zshrc.symlink` updates carefully—call out any path changes in PRs
 - Keep shared documentation under the repository root

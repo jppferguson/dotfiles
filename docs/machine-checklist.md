@@ -9,6 +9,12 @@ live here rather than in the doto backlog.
   `dot symlink`): register on the first machine and log in with its key on the
   others, then `atuin import auto`. The exact commands are in
   `src/topics/atuin/completion.zsh`.
+- Private config backup (each Mac, with `gh` logged in): `dot install
+  private-backup` clones `dotfiles-private` to `~/.dotfiles-private` and
+  loads the LaunchAgent. If Claude Desktop's MCP servers fail with "No
+  executable file at ~/.asdf/shims/...", change their `command` in
+  `~/Library/Application Support/Claude/claude_desktop_config.json` to plain
+  `npx` or `node`.
 
 The defaults changes only affect future `dot macos` runs; already-applied
 settings need reverting by hand:
