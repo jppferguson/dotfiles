@@ -77,8 +77,8 @@
     di = !"d() { git diff --patch-with-stat HEAD~$1; }; git diff-index --quiet HEAD -- || clear; d"
     # View abbreviated SHA, description, and history graph of the latest 20 commits
     l = log --pretty=oneline -n 20 --graph --abbrev-commit
-    # Pull in remote changes for the current repository and all its submodules
-    p = !"git pull; git submodule foreach git pull origin master"
+    # Pull the current repository, then move each submodule to the tip of its own tracked branch
+    p = !"git pull; git submodule update --remote"
 
 
     # Show verbose output about tags, branches or remotes
@@ -165,6 +165,20 @@
 
 [diff]
     algorithm = histogram
+    # Colour moved lines differently from added and removed ones
+    colorMoved = default
+
+[commit]
+    # Show the diff in the commit message editor
+    verbose = true
+
+[branch]
+    # Most recently committed branches first
+    sort = -committerdate
+
+[tag]
+    # v1.10 after v1.9
+    sort = version:refname
 
 [fetch]
     prune = true
@@ -177,6 +191,10 @@
 
 [rebase]
     autoStash = true
+    # Place fixup! and squash! commits automatically
+    autoSquash = true
+    # Move the branch pointers of a stacked branch along with the rebase
+    updateRefs = true
 
 [rerere]
   # Remember conflict resolutions and replay them on repeat conflicts
