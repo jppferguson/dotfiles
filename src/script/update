@@ -31,17 +31,28 @@ if [ "$1" = "" ] ; then
   updates=()
   while IFS= read -r update_script; do
     updates+=("$update_script")
-  done < <(find . -name update.sh)
+  done < <(find . -name update.sh | sort)
 else
   updates=()
   for search in "${@}"; do
     while IFS= read -r update_script; do
       updates+=("$update_script")
-    done < <(find . -name update.sh -path "*${search}*")
+    done < <(find . -name update.sh -path "*${search}*" | sort)
   done
 fi
 
-# Loop through update.sh files and execute them
+# Loop through update.sh files and execute them. One failing topic (drifted
+# status, a missing tool) must not skip the rest, so collect failures and
+# report them at the end.
+failed=()
 for update in "${updates[@]}"; do
-  bash "${update}"
+  bash "${update}" || failed+=("${update}")
 done
+
+if [ ${#failed[@]} -gt 0 ]; then
+  print_error "These updates failed:"
+  for update in "${failed[@]}"; do
+    echo "  $update"
+  done
+  exit 1
+fi
