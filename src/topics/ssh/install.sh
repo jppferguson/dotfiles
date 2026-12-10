@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 #
 # Prepare ~/.ssh for the shared config: the ControlPath socket directory and
 # private permissions. Safe to re-run.
