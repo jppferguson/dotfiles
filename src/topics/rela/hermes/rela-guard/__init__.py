@@ -17,9 +17,13 @@ import subprocess
 from pathlib import Path
 from typing import Any, Optional
 
-GUARD_JS = Path(
-    os.environ.get("RELA_GUARD_JS", Path.home() / "Development/Personal/personal-os/apps/rela/dist/guard.js")
-)
+def _default_guard_js() -> Path:
+    """The guard in whichever primary checkout has it: personal-os on the Mac mini, PersonalOS on the MacBook Pro."""
+    candidates = [Path.home() / "Development/Personal" / name / "apps/rela/dist/guard.js" for name in ("personal-os", "PersonalOS")]
+    return next((candidate for candidate in candidates if candidate.is_file()), candidates[0])
+
+
+GUARD_JS = Path(os.environ.get("RELA_GUARD_JS") or _default_guard_js())
 PATH_ARGS = ("path", "file_path", "workdir", "cwd")
 COMMAND_ARGS = ("command",)
 # Kept short: a guard that never answers counts as not having run, which fails closed where a policy applies.
@@ -27,8 +31,11 @@ GUARD_TIMEOUT_SECONDS = float(os.environ.get("RELA_GUARD_TIMEOUT", "8"))
 # Where client checkouts live. Without a policy there the guard allows but warns (Jamie, doto 09652b58).
 CLIENTS_ROOT = Path(os.environ.get("RELA_GUARD_CLIENTS_ROOT", Path.home() / "Development/Clients"))
 
-# Quoted strings or bare words of a shell command, the same tokens the Claude hook's jq filter scans.
-COMMAND_TOKEN = re.compile(r"\"(?:[^\"\\]|\\.)*\"|'[^']*'|[^\s;|&()<>`\"']+")
+# Words of a shell command (quoted and bare parts with no space between are one word), the same tokens the Claude
+# hook's jq filter scans.
+COMMAND_TOKEN = re.compile(r"(?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|[^\s;|&()<>`\"'])+")
+QUOTES = re.compile(r"[\"']")
+PARENT_SEGMENT = re.compile(r"(?:^|/)\.\.(?:/|$)")
 ASSIGNMENT_PREFIX = re.compile(r"^[A-Za-z0-9_-]+=")
 HOME_PREFIX = re.compile(r"^(?:~|\$\{?HOME\}?)(?=/|$)")
 
@@ -100,19 +107,37 @@ def _walk_policy(start: Path) -> Optional[Path]:
     return None
 
 
-def command_paths(command: str) -> list[str]:
-    """Absolute paths in a shell command: quoted or bare words, after any --flag= or VAR= prefix, ~ and $HOME expanded.
+def absolute_path(token: str, cwd: str) -> str:
+    """The token made absolute against cwd. One with a .. segment is resolved physically (symlinks followed, as the OS
+    does) where its directory exists, never collapsed lexically: with /open/link -> /Clients/acme/sub,
+    /open/link/../.env is /Clients/acme/.env. Where the directory does not exist it is passed uncollapsed and the
+    policy walk climbs to the nearest existing directory."""
+    if not token.startswith("/"):
+        token = os.path.join(cwd, token[2:] if token.startswith("./") else token)
+    if not (PARENT_SEGMENT.search(token) or "/./" in token or token.endswith("/.")):
+        return token
+    if os.path.isdir(token):
+        return os.path.realpath(token)
+    directory, base = os.path.split(token)
+    if os.path.isdir(directory):
+        return os.path.join(os.path.realpath(directory), base)
+    return token
 
-    Relative paths resolve under the cwd, which is checked anyway. Paths built at run time are not seen.
+
+def command_paths(command: str, cwd: Optional[str] = None) -> list[str]:
+    """Paths in a shell command: words after any --flag= or VAR= prefix, ~ and $HOME expanded. Absolute paths, and
+    relative ones that start with ./ or contain a .. segment (those can leave the cwd), are made absolute against cwd.
+
+    Other relative paths resolve under the cwd, which is checked anyway. Paths built at run time are not seen.
     """
     home = str(Path.home())
+    cwd = cwd or os.getcwd()
     found = []
     for token in COMMAND_TOKEN.findall(command):
-        if token[0] in "\"'":
-            token = token[1:-1]
+        token = QUOTES.sub("", token)
         token = HOME_PREFIX.sub(lambda _: home, ASSIGNMENT_PREFIX.sub("", token, count=1), count=1)
-        if token.startswith("/"):
-            found.append(token)
+        if token.startswith(("/", "./")) or PARENT_SEGMENT.search(token):
+            found.append(absolute_path(token, cwd))
     return found
 
 
@@ -230,7 +255,7 @@ def pre_tool_call(tool_name: str = "", args: Optional[dict] = None, **_: Any) ->
     paths = [value for key in PATH_ARGS if isinstance(value := args.get(key), str) and value]
     for key in COMMAND_ARGS:
         if isinstance(command := args.get(key), str):
-            paths += command_paths(command)
+            paths += command_paths(command, cwd)
     reason = check(cwd, paths, _load_vendor())
     if reason:
         return {"action": "block", "message": reason}

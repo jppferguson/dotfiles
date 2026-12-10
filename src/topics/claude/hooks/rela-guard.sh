@@ -14,21 +14,23 @@ cwd=$(printf '%s' "$input" | jq -r '.cwd // empty')
 [ -n "$cwd" ] || cwd=$PWD
 event=$(printf '%s' "$input" | jq -r '.hook_event_name // empty')
 
-# Absolute paths in a Bash command: quoted or bare words, after any --flag= or VAR= prefix, with ~ and $HOME
-# expanded. Relative paths need no extraction: they resolve under the cwd, which is checked anyway. Paths built at
-# run time (variables, globs, command substitution) are not seen: the guard stops accidents, not a determined bypass.
+# Paths in a Bash command: quoted or bare words (a quoted part and a bare part with no space between are one word),
+# after any --flag= or VAR= prefix, with ~ and $HOME expanded. Absolute paths, and relative ones that start with ./ or
+# contain a .. segment (those can leave the cwd), are kept; the shell below makes the relative ones absolute. Other
+# relative paths resolve under the cwd, which is checked anyway. Paths built at run time (variables, globs, command
+# substitution) are not seen: the guard stops accidents, not a determined bypass.
 # shellcheck disable=SC2016
 command_paths='
     (.tool_input.command // empty) | strings
-    | scan("\"(?:[^\"\\\\]|\\\\.)*\"|'"'"'[^'"'"']*'"'"'|[^\\s;|&()<>`\"'"'"']+")
-    | if test("^[\"'"'"']") then .[1:-1] else . end
+    | scan("(?:\"(?:[^\"\\\\]|\\\\.)*\"|'"'"'[^'"'"']*'"'"'|[^\\s;|&()<>`\"'"'"'])+")
+    | gsub("[\"'"'"']"; "")
     | sub("^[A-Za-z0-9_-]+="; "")
     | sub("^~(?=/|$)"; $home) | sub("^\\$\\{?HOME\\}?(?=/|$)"; $home)
-    | select(startswith("/"))'
+    | select(startswith("/") or startswith("./") or test("(^|/)\\.\\.(/|$)"))'
 
 paths=()
 while IFS= read -r target; do
-    [ -n "$target" ] && paths+=("$target")
+    [ -n "$target" ] && paths+=("$(rela_absolute_path "$target" "$cwd")")
 done < <(printf '%s' "$input" | jq -r --arg home "$HOME" \
     "((.tool_input // {}) | .file_path, .path, .notebook_path | strings), ($command_paths)")
 

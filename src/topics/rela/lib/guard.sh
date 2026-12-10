@@ -4,12 +4,46 @@
 # .context/policy.yaml denies it. See apps/rela/docs/materialiser.md -> "The guard" in personal-os.
 # It stops accidents, not a determined bypass.
 
-RELA_GUARD_JS="${RELA_GUARD_JS:-$HOME/Development/Personal/personal-os/apps/rela/dist/guard.js}"
+# The primary checkout is called personal-os on the Mac mini and PersonalOS on the MacBook Pro: use the first that has
+# the guard, else the lowercase path so a "not installed" message names the usual location.
+if [ -z "${RELA_GUARD_JS:-}" ]; then
+    RELA_GUARD_JS="$HOME/Development/Personal/personal-os/apps/rela/dist/guard.js"
+    [ -f "$RELA_GUARD_JS" ] || [ ! -f "$HOME/Development/Personal/PersonalOS/apps/rela/dist/guard.js" ] ||
+        RELA_GUARD_JS="$HOME/Development/Personal/PersonalOS/apps/rela/dist/guard.js"
+fi
 # Seconds the guard may take before it counts as not having run. Kept under the Claude hook's 15 s timeout, since a
 # hook that overruns is treated as non-blocking (fail open), and the fallback walk below still needs time.
 RELA_GUARD_TIMEOUT="${RELA_GUARD_TIMEOUT:-8}"
 # Where client checkouts live. Without a policy there the guard allows but warns (Jamie, doto 09652b58).
 RELA_GUARD_CLIENTS_ROOT="${RELA_GUARD_CLIENTS_ROOT:-$HOME/Development/Clients}"
+
+# rela_absolute_path <path> <cwd>: prints a path made absolute against the cwd. A path with a .. segment is resolved
+# physically (symlinks followed, as the OS does) where its directory exists, never collapsed lexically: with
+# /open/link -> /Clients/acme/sub, /open/link/../.env is /Clients/acme/.env, and a lexical /open/.env would hide that
+# client's policy. Where the directory does not exist it is passed uncollapsed and the policy walk climbs to the
+# nearest existing directory.
+rela_absolute_path() {
+    local target=$1 cwd=$2 dir base
+    case $target in
+        /*) ;;
+        ./*) target="$cwd/${target#./}" ;;
+        *) target="$cwd/$target" ;;
+    esac
+    case $target in
+        */../* | */.. | */./* | */.) ;;
+        *) printf '%s\n' "$target"; return 0 ;;
+    esac
+    if [ -d "$target" ]; then
+        (cd -P -- "$target" >/dev/null 2>&1 && pwd -P) && return 0
+    fi
+    dir=$(dirname -- "$target")
+    base=$(basename -- "$target")
+    if [ -d "$dir" ] && dir=$(cd -P -- "$dir" >/dev/null 2>&1 && pwd -P); then
+        printf '%s/%s\n' "${dir%/}" "$base"
+        return 0
+    fi
+    printf '%s\n' "$target"
+}
 
 # Prints the nearest .context/policy.yaml at or above $1 (a file or directory that may not exist yet).
 rela_walk_policy() {

@@ -415,3 +415,110 @@ print(plugin.pre_tool_call(tool_name="terminal", args={}))
 EOF
   [ "$output" = "$(printf '%s\n' "rela guard: warning: no .context/policy.yaml covers $WORK/Clients/acme/site, so hermes is not guarded there" None None)" ]
 }
+
+# A fixture tree shaped like ~/Development: Clients/acme is a denied checkout, Personal/p an open one, open/link a
+# symlink into the denied checkout. Paths are physical (pwd -P) because the guard resolves symlinks.
+dev_tree() {
+  DEV="$WORK/dev"
+  mkdir -p "$DEV/Clients/acme/.context" "$DEV/Clients/acme/sub" "$DEV/Personal/p" "$DEV/open" "$DEV/home"
+  echo "version: 1" > "$DEV/Clients/acme/.context/policy.yaml"
+  ln -s "$DEV/Clients/acme/sub" "$DEV/open/link"
+  DEV=$(cd "$DEV" && pwd -P)
+}
+
+@test "claude hook: a relative path that leaves the cwd reaches the guard as an absolute path, and a denied checkout is blocked" {
+  dev_tree
+  run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(bash_input "$DEV/Personal/p" "cat ../../Clients/acme/.env")"
+  [ "$status" -eq 0 ]
+  run guard_paths
+  [ "$output" = "$DEV/Clients/acme/.env" ]
+
+  rm "$RELA_GUARD_JS"
+  run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(bash_input "$DEV/Personal/p" "cat ../../Clients/acme/.env")"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"claude-code is denied: $DEV/Clients/acme/.context/policy.yaml applies here"* ]]
+
+  run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(bash_input "$DEV/Personal/p" "cat ./notes.md && ls src")"
+  [ "$status" -eq 0 ]
+}
+
+@test "claude hook: a symlink into a denied checkout followed by .. is resolved physically and blocked" {
+  dev_tree
+  touch "$RELA_GUARD_JS"
+  run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(bash_input "$DEV/Personal/p" "cat $DEV/open/link/../.env")"
+  [ "$status" -eq 0 ]
+  run guard_paths
+  [ "$output" = "$DEV/Clients/acme/.env" ]
+
+  rm "$RELA_GUARD_JS"
+  run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(bash_input "$DEV/Personal/p" "cat $DEV/open/link/../.env")"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"claude-code is denied: $DEV/Clients/acme/.context/policy.yaml applies here"* ]]
+}
+
+@test "claude hook: a quoted \$HOME joined to a bare path is one absolute path" {
+  dev_tree
+  HOME="$DEV/home" run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(bash_input "$DEV/Personal/p" 'cat "$HOME"/Development/Clients/acme/.env')"
+  [ "$status" -eq 0 ]
+  run guard_paths
+  [ "$output" = "$DEV/home/Development/Clients/acme/.env" ]
+}
+
+@test "hermes plugin: a relative path that leaves the cwd, or goes through a symlink and .., is passed as an absolute path" {
+  command -v python3 >/dev/null || skip "python3 not installed"
+  dev_tree
+  export DEV
+  TERMINAL_CWD="$DEV/Personal/p" run hermes <<'EOF'
+print(plugin.pre_tool_call(tool_name="terminal", args={"command": "cat ../../Clients/acme/.env && cat " + os.environ["DEV"] + "/open/link/../.env && ls ./x"}))
+EOF
+  [ "$output" = "None" ]
+  run guard_paths
+  [ "$output" = "$(printf '%s\n' "$DEV/Clients/acme/.env" "$DEV/Clients/acme/.env" "$DEV/Personal/p/x")" ]
+
+  rm "$RELA_GUARD_JS"
+  for command in "cat ../../Clients/acme/.env" "cat $DEV/open/link/../.env"; do
+    export command
+    TERMINAL_CWD="$DEV/Personal/p" run hermes <<'EOF'
+print(plugin.pre_tool_call(tool_name="terminal", args={"command": os.environ["command"]})["message"])
+EOF
+    [[ "$output" == *"hermes is denied: $DEV/Clients/acme/.context/policy.yaml applies here"* ]]
+  done
+}
+
+@test "hermes plugin: a quoted \$HOME joined to a bare path is one absolute path" {
+  command -v python3 >/dev/null || skip "python3 not installed"
+  HOME="$WORK/home" run hermes <<'EOF'
+print(plugin.command_paths('cat "$HOME"/Development/Clients/acme/.env', "/tmp"))
+EOF
+  [ "$output" = "['$WORK/home/Development/Clients/acme/.env']" ]
+}
+
+@test "guard location: the PersonalOS checkout is used when it is the only one, and RELA_GUARD_JS still overrides" {
+  mkdir -p "$WORK/home2/Development/Personal/PersonalOS/apps/rela/dist"
+  touch "$WORK/home2/Development/Personal/PersonalOS/apps/rela/dist/guard.js"
+  unset RELA_GUARD_JS
+  HOME="$WORK/home2" run bash "$REPO/src/topics/claude/hooks/rela-guard.sh" <<< "$(bash_input "$WORK/open" "ls")"
+  [ "$status" -eq 0 ]
+  [ -f "$GUARD_ARGS" ]
+  rm "$GUARD_ARGS"
+
+  # The lowercase checkout wins when both exist
+  mkdir -p "$WORK/home2/Development/Personal/personal-os/apps/rela/dist"
+  touch "$WORK/home2/Development/Personal/personal-os/apps/rela/dist/guard.js"
+  HOME="$WORK/home2" bash -c '. "$1"; printf "%s\n" "$RELA_GUARD_JS"' _ "$REPO/src/topics/rela/lib/guard.sh" > "$WORK/located"
+  [ "$(cat "$WORK/located")" = "$WORK/home2/Development/Personal/personal-os/apps/rela/dist/guard.js" ]
+
+  RELA_GUARD_JS="$WORK/guard/guard.js" HOME="$WORK/home2" bash -c '. "$1"; printf "%s\n" "$RELA_GUARD_JS"' _ "$REPO/src/topics/rela/lib/guard.sh" > "$WORK/located"
+  [ "$(cat "$WORK/located")" = "$WORK/guard/guard.js" ]
+}
+
+@test "guard location: the Hermes plugin finds the PersonalOS checkout too" {
+  command -v python3 >/dev/null || skip "python3 not installed"
+  mkdir -p "$WORK/home2/Development/Personal/PersonalOS/apps/rela/dist"
+  touch "$WORK/home2/Development/Personal/PersonalOS/apps/rela/dist/guard.js"
+  unset RELA_GUARD_JS
+  HOME="$WORK/home2" run hermes <<'EOF'
+print(plugin.GUARD_JS)
+EOF
+  [ "$output" = "$WORK/home2/Development/Personal/PersonalOS/apps/rela/dist/guard.js" ]
+}
