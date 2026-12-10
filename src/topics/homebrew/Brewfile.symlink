@@ -1,5 +1,5 @@
 tap 'dsully/tap'
-brew "dsully/tap/macos-defaults"
+brew "dsully/tap/macos-defaults", trusted: true
 
 # Allow installing from Mac App Store
 brew "mas"

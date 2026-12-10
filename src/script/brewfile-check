@@ -12,6 +12,10 @@
 #   Brewfile needs editing before it stops working. A rename shows up as
 #   `brew info` resolving to a different name than the one declared.
 # - `mas` entries are skipped: the Mac App Store cannot be queried on a runner.
+# - Homebrew refuses to load formulae and casks from untrusted taps. Only
+#   entries the Brewfile marks `trusted: true` are trusted here (via
+#   `brew trust`, before `brew info`), mirroring what `brew bundle` records on
+#   a real machine; nothing else is trusted.
 # - Each entry is checked separately so one bad line cannot hide the others.
 #
 ###############################################################################
@@ -51,9 +55,29 @@ do
   fi
 done < <(list_entries tap)
 
+# True when the Brewfile line for this entry carries `trusted: true`
+is_trusted () {
+  local keyword="$1" name="$2" line dq sq
+  [ "$keyword" = formula ] && keyword=brew
+  dq="\"$name\""
+  sq="'$name'"
+  while IFS= read -r line
+  do
+    [[ "$line" =~ ^[[:space:]]*"$keyword"[[:space:]]+ ]] || continue
+    [[ "$line" == *"$dq"* || "$line" == *"$sq"* ]] || continue
+    [[ "$line" =~ trusted:[[:space:]]*true ]] && return 0
+  done < "$brewfile"
+  return 1
+}
+
 check_package () {
   local kind="$1" name="$2" info resolved problem
   checked=$((checked + 1))
+
+  if is_trusted "$kind" "$name"
+  then
+    brew trust "--$kind" "$name" >/dev/null 2>&1 || { fail "$kind $name" "brew trust failed"; return; }
+  fi
 
   if ! info=$(brew info "--json=v2" "--$kind" "$name" 2>/dev/null)
   then
