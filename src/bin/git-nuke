@@ -4,9 +4,45 @@
 #
 # $1 - Branch name.
 #
+# Refuses the checked-out branch and the remote's default branch, and does not
+# touch the remote when the local delete fails. A branch that only exists on the
+# remote is still deleted there.
+#
 # Examples
 #
 #   git nuke add-git-nuke
 
-git branch -D "$1"
-git push origin ":$1"
+usage() {
+  echo "usage: git nuke <branch>" >&2
+  exit 2
+}
+
+# An empty name would turn the push below into a bare ":" (git's "matching"
+# refspec), and a leading dash would be read as an option
+[ "$#" -eq 1 ] || usage
+branch=$1
+case "$branch" in
+  "" | -*) usage ;;
+esac
+
+current=$(git symbolic-ref --quiet --short HEAD)
+if [ "$branch" = "$current" ]; then
+  echo "git nuke: $branch is the checked-out branch, switch away first" >&2
+  exit 1
+fi
+
+default=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD | sed 's|^origin/||')
+if [ -z "$default" ]; then
+  case "$branch" in
+    main | master) default=$branch ;;
+  esac
+fi
+if [ "$branch" = "$default" ]; then
+  echo "git nuke: $branch is the default branch of origin" >&2
+  exit 1
+fi
+
+if git show-ref --verify --quiet "refs/heads/$branch"; then
+  git branch -D "$branch" || exit 1
+fi
+git push origin --delete "$branch"
