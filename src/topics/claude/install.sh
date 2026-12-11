@@ -44,16 +44,6 @@ link_item() {
     print_success "Linked $dst -> $src"
 }
 
-# True when the live settings.json is identical (after jq -S normalisation) to
-# the merge merge-settings.sh is about to write (asked of it via --print).
-live_matches_merge() {
-    local live="$1"
-    local merged
-
-    merged=$(bash "$DOTFILES_CLAUDE/merge-settings.sh" --print | jq -S .) || return 1
-    [ "$(jq -S . "$live" 2>/dev/null)" = "$merged" ]
-}
-
 # settings.json is a merge, not a symlink: src/topics/claude/settings.local.json
 # is a gitignored, per-machine overlay (PATH, worktree dirs, autoMode infra
 # notes) that must never reach the public repo. If present, it's deep-merged
@@ -73,20 +63,11 @@ merge_claude_settings() {
         info "Backed up $dst to $BACKUP_DIR/"
     elif [ -L "$dst" ]; then
         rm "$dst"
-    elif [ -f "$dst" ] && ! live_matches_merge "$dst"; then
-        # Copy rather than move: merge-settings.sh replaces the live file itself.
-        # mktemp keeps two syncs in the same second from overwriting each other,
-        # and a failed copy aborts before the live file is replaced.
-        local backup
-        if ! mkdir -p "$BACKUP_DIR" || ! backup=$(mktemp "$BACKUP_DIR/settings.json.XXXXXX") || ! cp "$dst" "$backup"; then
-            print_error "Could not back up $dst to $BACKUP_DIR, leaving it untouched" ""
-            return 1
-        fi
-        info "Live $dst differs from the merge; backed up to $backup"
-        info "It holds changes not in settings.json or settings.local.json - split them back by hand if you want to keep them"
     fi
 
-    bash "$DOTFILES_CLAUDE/merge-settings.sh"
+    # merge-settings.sh backs up a live file edited since the last merge, and
+    # leaves it untouched with a non-zero exit when that backup fails.
+    bash "$DOTFILES_CLAUDE/merge-settings.sh" || return 1
     print_success "Merged $dst from settings.json + settings.local.json"
 }
 
@@ -146,10 +127,11 @@ link_item "$AGENTRC/AGENTS.md" "$CLAUDE_DIR/CLAUDE.md"
 [ -d "$HOME/.gemini" ] && link_item "$AGENTRC/AGENTS.md" "$HOME/.gemini/GEMINI.md"
 [ -d "$HOME/.config/opencode" ] && link_item "$AGENTRC/AGENTS.md" "$HOME/.config/opencode/AGENTS.md"
 
-# Clean up old backups (keep last 5)
+# Clean up old timestamped backups (keep the newest 5). Only YYYY-MM-DD-HHMMSS
+# directories are pruned, so named ones (pre-split-2026-10-17, manual-*) survive.
 if [ -d "$CLAUDE_DIR/backups" ]; then
-    ls -t "$CLAUDE_DIR/backups" | tail -n +6 | while read -r old; do
-        rm -rf "$CLAUDE_DIR/backups/$old"
+    ls -d "$CLAUDE_DIR"/backups/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9] 2>/dev/null | sort -r | tail -n +6 | while read -r old; do
+        rm -rf "$old"
     done
 fi
 

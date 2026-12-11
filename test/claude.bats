@@ -375,3 +375,92 @@ EOF
   grep -qx -- "@-" "$CURL_ARGS_FILE"
   grep -qx "Authorization: Bearer fake-token-for-test" "$CURL_STDIN_FILE"
 }
+
+@test "merge-settings: backs up a live file changed since the last merge and prints the path" {
+  jq '.hooks.Elicitation = [{"matcher": "*", "hooks": []}]' "$HOME/.claude/settings.json" > "$BATS_TEST_TMPDIR/live.json"
+  cp "$BATS_TEST_TMPDIR/live.json" "$HOME/.claude/settings.json"
+
+  run bash "$TOPIC/merge-settings.sh"
+  [ "$status" -eq 0 ]
+
+  local backup
+  backup=$(ls "$HOME"/.claude/backups/*/settings.json.*)
+  cmp "$BATS_TEST_TMPDIR/live.json" "$backup"
+  assert_contains "$backup"
+  [ "$(jq 'has("hooks")' "$HOME/.claude/settings.json")" = "false" ]
+}
+
+@test "merge-settings: an edited source with an unchanged live file merges without a backup" {
+  echo '{"model": "sonnet", "env": {"A": "public"}}' > "$TOPIC/settings.json"
+
+  run bash "$TOPIC/merge-settings.sh"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r .model "$HOME/.claude/settings.json")" = "sonnet" ]
+  [ ! -e "$HOME/.claude/backups" ]
+  refute_contains "backed up to"
+}
+
+@test "merge-settings: two source edits in a row make two merges and no backup" {
+  echo '{"model": "first"}' > "$TOPIC/settings.json"
+  run bash "$TOPIC/merge-settings.sh"
+  [ "$status" -eq 0 ]
+  echo '{"model": "second"}' > "$TOPIC/settings.json"
+  run bash "$TOPIC/merge-settings.sh"
+  [ "$status" -eq 0 ]
+
+  [ "$(jq -r .model "$HOME/.claude/settings.json")" = "second" ]
+  [ "$(jq -r .model "$HOME/.claude/.settings.last-merge.json")" = "second" ]
+  [ ! -e "$HOME/.claude/backups" ]
+}
+
+@test "merge-settings: with no last-merge copy, a live file that differs from the new merge is backed up" {
+  rm "$HOME/.claude/.settings.last-merge.json"
+  jq '.model = "sonnet"' "$HOME/.claude/settings.json" > "$BATS_TEST_TMPDIR/live.json"
+  cp "$BATS_TEST_TMPDIR/live.json" "$HOME/.claude/settings.json"
+
+  run bash "$TOPIC/merge-settings.sh"
+  [ "$status" -eq 0 ]
+  cmp "$BATS_TEST_TMPDIR/live.json" "$(ls "$HOME"/.claude/backups/*/settings.json.*)"
+  [ -f "$HOME/.claude/.settings.last-merge.json" ]
+}
+
+@test "merge-settings: with no last-merge copy, a live file equal to the new merge is not backed up" {
+  rm "$HOME/.claude/.settings.last-merge.json"
+
+  run bash "$TOPIC/merge-settings.sh"
+  [ "$status" -eq 0 ]
+  [ ! -e "$HOME/.claude/backups" ]
+  [ -f "$HOME/.claude/.settings.last-merge.json" ]
+}
+
+@test "merge-settings: a backup that cannot be written leaves the live file byte-identical and exits non-zero" {
+  jq '.model = "sonnet"' "$HOME/.claude/settings.json" > "$BATS_TEST_TMPDIR/live.json"
+  cp "$BATS_TEST_TMPDIR/live.json" "$HOME/.claude/settings.json"
+  mkdir "$HOME/.claude/backups"
+  chmod 555 "$HOME/.claude/backups"
+
+  run bash "$TOPIC/merge-settings.sh"
+  chmod 755 "$HOME/.claude/backups"
+  [ "$status" -ne 0 ]
+  assert_contains "Could not back up"
+  cmp "$BATS_TEST_TMPDIR/live.json" "$HOME/.claude/settings.json"
+  [ ! -e "$HOME/.claude/.settings.last-merge.json.tmp" ]
+}
+
+@test "install: prunes only timestamped backups and keeps named ones" {
+  mkdir -p "$HOME/.claude/backups/pre-split-2026-10-17" "$HOME/.claude/backups/pre-symlink-migration" "$HOME/.claude/backups/manual-2026-10-01-000000"
+  local day
+  for day in 01 02 03 04 05 06 07; do
+    mkdir -p "$HOME/.claude/backups/2026-09-$day-120000"
+  done
+
+  run bash "$TOPIC/install.sh"
+  [ "$status" -eq 0 ]
+
+  [ -d "$HOME/.claude/backups/pre-split-2026-10-17" ]
+  [ -d "$HOME/.claude/backups/pre-symlink-migration" ]
+  [ -d "$HOME/.claude/backups/manual-2026-10-01-000000" ]
+  [ "$(ls -d "$HOME"/.claude/backups/2026-09-* | wc -l)" -eq 5 ]
+  [ ! -e "$HOME/.claude/backups/2026-09-01-120000" ]
+  [ -d "$HOME/.claude/backups/2026-09-07-120000" ]
+}
