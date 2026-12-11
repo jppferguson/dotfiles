@@ -98,7 +98,6 @@ The repository includes several custom git commands in `src/bin/`:
 Additional commands available in `src/bin/`:
 
 - **`agrep`** - Search for strings across files in large websites
-- **`claude-usage`** - Track Claude Code session usage against monthly limits
 - **`e`** - Quick edit command
 - **`gitgui`** - Open git GUI
 - **`search`** - Search for files
