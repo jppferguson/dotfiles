@@ -28,7 +28,12 @@ the next time one is done.
    `~/.ssh/config.local` for private hosts, `src/topics/homebrew/Brewfile.local`
    for apps that belong on this machine only, `src/topics/macos/defaults-local/*.yaml`
    for defaults that differ here (all gitignored), and any exports for
-   `~/.localrc`.
+   `~/.localrc`. On the Mac mini only, `~/.config/mise/config.local.toml` (mise reads
+   it beside the shared config) pins pm2 for the Personal OS fleet:
+   `[tools]` then `"npm:pm2" = "7.0.4"`. Keep it at the version of the running pm2 God
+   daemon and the repo's pm2 devDependency, and bump all three together, or
+   `pm2 jlist` prints a version banner that breaks every JSON consumer. Create it
+   before `dot install mise` there; no other machine needs pm2.
 5. `dot install homebrew`: applies the Brewfile (and `Brewfile.local`), which
    installs the tools every later step uses (`gh`, `mise`, `atuin`,
    `macos-defaults`, 1Password, Alfred, OrbStack and the rest). It is slow.

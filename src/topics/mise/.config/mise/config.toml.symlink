@@ -28,10 +28,6 @@ pnpm = "10"
 "npm:ccusage" = "latest"
 "npm:eas-cli" = "latest"
 "npm:puppeteer-mcp-server" = "latest"
-# pm2 for the Personal OS fleet. Pinned, not latest: the CLI must match the
-# running God daemon and the repo's pm2 devDependency, or pm2 jlist prints a
-# version banner that breaks every JSON consumer. Bump all three together.
-"npm:pm2" = "7.0.4"
 
 [settings]
 # Client repos often pin Node in .nvmrc or .node-version rather than a mise file
