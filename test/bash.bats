@@ -17,6 +17,24 @@ setup() {
   [ "$status" -eq 0 ]
 }
 
+@test "bash startup: loadAllAliases and topic aliases load when DOTFILES is not inherited" {
+  ln -s "$REPO" "$HOME/.dotfiles"
+  run env -u DOTFILES HOME="$HOME" PATH="$PATH" bash --noprofile --norc -c '. "'"$REPO"'/src/topics/bash/bash_profile.symlink" >/dev/null 2>&1; type loadAllAliases >/dev/null && alias gs'
+  [ "$status" -eq 0 ]
+}
+
+@test "commonrc: keeps an exported DOTFILES that points elsewhere" {
+  run env DOTFILES=/elsewhere/dotfiles HOME="$HOME" bash --noprofile --norc -c '. "'"$REPO"'/src/topics/bash/commonrc.symlink"; echo "$DOTFILES $VENDOR"'
+  [ "$status" -eq 0 ]
+  [ "$output" = "/elsewhere/dotfiles /elsewhere/dotfiles/vendor" ]
+}
+
+@test "commonrc: defaults DOTFILES to ~/.dotfiles when it is not exported" {
+  run env -u DOTFILES HOME="$HOME" PATH="$PATH" bash --noprofile --norc -c '. "'"$REPO"'/src/topics/bash/commonrc.symlink"; echo "$DOTFILES"'
+  [ "$status" -eq 0 ]
+  [ "$output" = "$HOME/.dotfiles" ]
+}
+
 @test "extract: unpacks an archive whose name contains a space under bash" {
   mkdir -p "$BATS_TEST_TMPDIR/work/src"
   echo hello > "$BATS_TEST_TMPDIR/work/src/note.txt"
