@@ -15,6 +15,10 @@ DOTFILES="${DOTFILES:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
 
 print_block "macOS first-run setup"
 
+# Touch ID for sudo (creates /etc/pam.d/sudo_local, one sudo prompt). A refusal
+# because sudo_local already exists in another form is reported, not fatal.
+bash "$DOTFILES/src/topics/macos/set-sudo-touchid.sh" || print_warning "Touch ID for sudo was not enabled, see the message above"
+
 # Reset Launchpad, but keep the desktop wallpaper intact
 find "${HOME}/Library/Application Support/Dock" -maxdepth 1 -name "*-*.db" -delete
 

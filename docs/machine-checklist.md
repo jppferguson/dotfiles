@@ -113,5 +113,17 @@ settings need reverting by hand:
   Brewfile, `Brewfile.local`, unmanaged (a dependency or a one-off) or an uninstall
   candidate, and run `src/script/brewfile-check <file>` on each Brewfile edited.
   Never uninstall as part of the comparison; list candidates and run them by hand.
+- Touch ID for sudo (each Mac with a Touch ID sensor, once; `first-run.sh` runs it on a new
+  machine): `bash src/topics/macos/set-sudo-touchid.sh`. It creates
+  `/etc/pam.d/sudo_local` (root:wheel, mode 0444) from the template macOS ships, with the
+  `auth sufficient pam_tid.so` line enabled, using one sudo prompt, and never edits
+  `/etc/pam.d/sudo`. It does nothing if the file already enables it, and if a
+  `sudo_local` exists in any other form it changes nothing, prints the line to add by
+  hand and exits non-zero. Check: `sudo -k; sudo true` asks for a fingerprint and
+  cancelling falls back to the password. Rollback: `sudo rm /etc/pam.d/sudo_local`; the
+  password always works. Caveats: inside herdr or any terminal multiplexer pane the
+  Touch ID prompt may not appear (it needs `pam_reattach`, which is not installed here),
+  and sudo then asks for the password; on a Mac without a Touch ID sensor the line is
+  harmless.
 - If the LocalStack token in `~/.localrc` was ever live, rotate it and delete
   the commented-out line (it was never committed, this is just hygiene).
