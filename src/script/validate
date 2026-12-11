@@ -14,9 +14,8 @@ check_secrets () {
 
 check_shellcheck () {
   local scripts=() script
-  # Left out because shellcheck cannot parse them: src/bin/git-wtf (Ruby),
-  # src/functions/_brew (zsh completion) and src/functions/extract (zsh
-  # autoload function). prezto is excluded except update.sh, whose zsh shebang
+  # Left out because shellcheck cannot parse them: src/bin/git-wtf (Ruby)
+  # and src/functions/extract (zsh autoload function). prezto is excluded except update.sh, whose zsh shebang
   # is overridden by a shellcheck shell=bash directive. The zsh/base16-*.sh
   # theme scripts are vendored upstream code. Every other *.sh under
   # src/topics is checked, so hooks, skill helpers and agent scripts are too.

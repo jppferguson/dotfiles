@@ -42,5 +42,13 @@ settings need reverting by hand:
   previous live file is backed up under `~/.claude/backups/`. Check:
   `jq '[.hooks.PreToolUse[].hooks[].command | select(test("rela-guard"))] | length' ~/.claude/settings.json`
   prints 1 and `dot claude status` is all ok.
+- Zsh completions (each machine, once, after this change reaches it): delete
+  the cached completion dump so compinit rebuilds it with Homebrew's
+  completions: `rm -f ~/.zcompdump* "${XDG_CACHE_HOME:-$HOME/.cache}"/prezto/zcompdump*`.
+  MacBook Pro only: remove the dangling `_docker` and `_docker-compose` links
+  in `/opt/homebrew/share/zsh/site-functions` (they point into the removed
+  Docker Desktop cask and make compinit print errors): `brew cleanup
+  --prune-prefix`, or `rm` the two links. Check: `zsh -ic 'print
+  $_comps[brew] $_comps[mise] $_comps[docker]'` prints three names.
 - If the LocalStack token in `~/.localrc` was ever live, rotate it and delete
   the commented-out line (it was never committed, this is just hygiene).

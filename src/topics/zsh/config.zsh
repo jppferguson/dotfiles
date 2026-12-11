@@ -8,8 +8,7 @@
 export LSCOLORS="exfxcxdxbxegedabagacad"
 export CLICOLOR=true
 
-fpath=($DOTFILES/src/functions $fpath)
-
+# $DOTFILES/src/functions is added to fpath in system/path.zsh, before compinit
 autoload -U $DOTFILES/src/functions/*(:t)
 
 HISTFILE=~/.zsh_history
