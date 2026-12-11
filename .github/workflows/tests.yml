@@ -1,5 +1,11 @@
 name: Dotfiles Tests
-on: [push]
+on:
+  push:
+  # Weekly, so drift in the runner images or the tools pinned in mise.toml shows
+  # up without waiting for a push
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
 
 jobs:
   secrets:
@@ -15,27 +21,75 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     steps:
       - name: Check out repository code
         uses: actions/checkout@v7
-      - name: Install zsh and luacheck
+      - name: Install zsh and luacheck (Ubuntu)
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y zsh lua-check
+      # zsh ships with macOS
+      - name: Install luacheck (macOS)
+        if: runner.os == 'macOS'
+        run: brew install luacheck
       # shellcheck, markdownlint-cli2, actionlint and yq at the versions pinned in mise.toml
+      # The scripts under test target the system /bin/bash 3.2 on macOS, with BSD
+      # tools. Put it first on PATH so a Homebrew bash cannot stand in for it,
+      # and fail the job if it is not 3.2
+      - name: Use the system bash
+        if: runner.os == 'macOS'
+        run: |
+          mkdir "$RUNNER_TEMP/system-bash"
+          ln -s /bin/bash "$RUNNER_TEMP/system-bash/bash"
+          echo "$RUNNER_TEMP/system-bash" >> "$GITHUB_PATH"
+      - name: Show the bash version
+        run: |
+          bash --version | head -n 1
+          if [ "$RUNNER_OS" = macOS ]; then
+            case "$BASH_VERSION" in 3.2.*) ;; *) echo "expected the system bash 3.2, got $BASH_VERSION" >&2; exit 1 ;; esac
+          fi
       - uses: jdx/mise-action@v5
       - name: Shellcheck, zsh syntax, markdown, workflows, Lua and config parsing
         run: bash src/script/validate shellcheck zsh markdown actions lua config
 
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     steps:
       - name: Check out repository code
         uses: actions/checkout@v7
-      - name: Install zsh and luacheck
+      - name: Install zsh and luacheck (Ubuntu)
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y zsh lua-check
+      # zsh ships with macOS
+      - name: Install luacheck (macOS)
+        if: runner.os == 'macOS'
+        run: brew install luacheck
       # bats, gitleaks, actionlint and yq at the versions pinned in mise.toml.
       # The git hook tests run the real gitleaks (8.19+ is needed for
       # `gitleaks git`); the validate tests run actionlint, luacheck and yq
+      # The scripts under test target the system /bin/bash 3.2 on macOS, with BSD
+      # tools. Put it first on PATH so a Homebrew bash cannot stand in for it,
+      # and fail the job if it is not 3.2
+      - name: Use the system bash
+        if: runner.os == 'macOS'
+        run: |
+          mkdir "$RUNNER_TEMP/system-bash"
+          ln -s /bin/bash "$RUNNER_TEMP/system-bash/bash"
+          echo "$RUNNER_TEMP/system-bash" >> "$GITHUB_PATH"
+      - name: Show the bash version
+        run: |
+          bash --version | head -n 1
+          if [ "$RUNNER_OS" = macOS ]; then
+            case "$BASH_VERSION" in 3.2.*) ;; *) echo "expected the system bash 3.2, got $BASH_VERSION" >&2; exit 1 ;; esac
+          fi
       - uses: jdx/mise-action@v5
       - name: Tests
         shell: bash
