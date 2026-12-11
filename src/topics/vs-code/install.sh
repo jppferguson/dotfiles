@@ -25,8 +25,17 @@ installVSCode () {
 
 		# Backup
 		FILE_PATH="${1}/${link}"
+		FILE_SOURCE="${DOTFILES}/src/topics/vs-code/${link}"
 		FILE_BACKUP="${1}/_backup/${CUR_UNIX}/${link}"
-		if [[ -f "$FILE_PATH" ]]; then
+		if [[ -L "$FILE_PATH" ]]; then
+			# Already ours: nothing to do. Any other symlink, including a
+			# dangling one, holds no data of its own, so it is just replaced
+			if [[ "$(readlink "$FILE_PATH")" == "$FILE_SOURCE" ]]; then
+				print_line "Already linked:" "${link}"
+				continue
+			fi
+			rm "$FILE_PATH"
+		elif [[ -e "$FILE_PATH" ]]; then
 			print_line "Backing up existing:" "${link}"
 			FILE_BACKUP_DIR="$(dirname "${FILE_BACKUP}")"
 			mkdir -p "${FILE_BACKUP_DIR}"
@@ -34,7 +43,7 @@ installVSCode () {
 		fi
 		# Link
 		print_line "Linking:" "${link}"
-		ln -s "${DOTFILES}/src/topics/vs-code/${link}" "${1}/${link}"
+		ln -s "$FILE_SOURCE" "$FILE_PATH"
 	done
 }
 

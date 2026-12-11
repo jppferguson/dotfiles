@@ -129,3 +129,35 @@ STUB
   [ "$status" -eq 0 ]
   [ "$output" = "ran from $alt_checkout" ]
 }
+
+# install.sh links settings.json and keybindings.json into the (fixture) VS Code
+# directory; the cases below cover re-runs and dangling links
+vscode_user_dir() { echo "$HOME/Library/Application Support/Code/User"; }
+
+@test "vs-code install: a second run makes no _backup directory and keeps the links" {
+  run bash "$DOTFILES/src/topics/vs-code/install.sh"
+  [ "$status" -eq 0 ]
+  run bash "$DOTFILES/src/topics/vs-code/install.sh"
+  [ "$status" -eq 0 ]
+  [ ! -e "$HOME/Library/Application Support/Code/_backup" ]
+  [ "$(readlink "$(vscode_user_dir)/settings.json")" = "$DOTFILES/src/topics/vs-code/User/settings.json" ]
+  [ "$(readlink "$(vscode_user_dir)/keybindings.json")" = "$DOTFILES/src/topics/vs-code/User/keybindings.json" ]
+}
+
+@test "vs-code install: a dangling link is replaced without aborting" {
+  mkdir -p "$(vscode_user_dir)"
+  ln -s "$BATS_TEST_TMPDIR/gone" "$(vscode_user_dir)/settings.json"
+  run bash "$DOTFILES/src/topics/vs-code/install.sh"
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$(vscode_user_dir)/settings.json")" = "$DOTFILES/src/topics/vs-code/User/settings.json" ]
+  [ ! -e "$HOME/Library/Application Support/Code/_backup" ]
+}
+
+@test "vs-code install: a real file is still backed up before linking" {
+  mkdir -p "$(vscode_user_dir)"
+  echo mine > "$(vscode_user_dir)/settings.json"
+  run bash "$DOTFILES/src/topics/vs-code/install.sh"
+  [ "$status" -eq 0 ]
+  [ -L "$(vscode_user_dir)/settings.json" ]
+  [ "$(cat "$HOME"/Library/Application\ Support/Code/_backup/*/User/settings.json)" = mine ]
+}

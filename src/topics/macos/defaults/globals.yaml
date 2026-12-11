@@ -74,13 +74,6 @@ data:
     # Set Help Viewer windows to non-floating mode
     DevMode: true
 
-  com.apple.dashboard:
-    # Completely Disable Dashboard
-    mcx-disabled: true
-
-    # Dashboard: "Off"
-    dashboard-enabled-state: 1
-
   com.apple.print.PrintingPrefs:
     # Automatically quit printer app once the print jobs complete.
     "Quit When Finished": true

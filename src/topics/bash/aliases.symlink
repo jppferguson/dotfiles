@@ -128,9 +128,6 @@ alias chromekill="ps ux | grep '[C]hrome Helper --type=renderer' | grep -v exten
 # Lock the screen (when going AFK)
 alias afk="pmset displaysleepnow"
 
-# Quick server from any folder
-alias server="open http://localhost:9000 && python3 -m http.server 9000"
-
 alias cleardns="sudo killall -HUP mDNSResponder"
 
 # Remove a host from known hosts when the server has changed

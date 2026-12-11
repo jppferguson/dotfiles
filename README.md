@@ -29,9 +29,6 @@ src/script/bootstrap
 This will symlink the appropriate files in `.dotfiles` to your home directory. The next step is `src/script/install`, which goes through every topic installer interactively (`-d` is a dry run that changes nothing); `dot install <topic>` runs a single one.
 Everything is configured and tweaked within `~/.dotfiles`.
 
-The main file you'll want to change right off the bat is `src/topics/zsh/zshrc.symlink`,
-which sets up a few paths that'll be different on your particular machine.
-
 Bootstrap stops once the links are in place: it does not install the Brewfile apps or reload your shell. [The New Mac runbook](docs/machine-checklist.md#new-mac) lists everything that follows, in the order that works on a machine with nothing set up.
 
 `dot` is the main command for managing your dotfiles environment.
@@ -57,15 +54,6 @@ You can find this script in `src/bin/`. Run `dot help` to see all available comm
 - **`dot update`** - Update all packages via topgrade
 - **`dot upgrade`** - Alias for `dot update`
 - **`dot validate`** - Run every check: gitleaks over the full history, shellcheck, zsh syntax, markdownlint, actionlint over the GitHub workflows (`actions`), luacheck over the tracked Hammerspoon Lua (`lua`), a parse of every tracked YAML and TOML file (`config`) and tests. A check whose tool is not installed is skipped with a note on a local run and fails in CI; luacheck comes from the Brewfile locally. The global git hook that blocks staged secrets is described under [Git hooks and secret scanning](#git-hooks-and-secret-scanning)
-
-### Manual Git-free install
-
-To install these dotfiles without Git:
-
-```bash
-cd; curl -#L https://github.com/jppferguson/dotfiles/tarball/main | tar -xzv --strip-components 1 --exclude={README.md}
-src/script/bootstrap
-```
 
 ## Git hooks and secret scanning
 
