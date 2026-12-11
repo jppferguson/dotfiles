@@ -104,6 +104,10 @@ sub_edit () {
 }
 
 sub_install () {
+  if [ -z "$SUB_COMMAND_NAME" ]; then
+    echo "Usage: $BIN_NAME install <topic>  (to go through every topic interactively, run src/script/install)" >&2
+    exit 1
+  fi
   local SCRIPT="$DOTFILES/src/topics/$SUB_COMMAND_NAME/install.sh"
   if [ -f "$SCRIPT" ]; then
     # the topic script is chosen at runtime

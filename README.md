@@ -26,7 +26,7 @@ cd ~/.dotfiles
 src/script/bootstrap
 ```
 
-This will symlink the appropriate files in `.dotfiles` to your home directory.
+This will symlink the appropriate files in `.dotfiles` to your home directory. The next step is `src/script/install`, which goes through every topic installer interactively (`-d` is a dry run that changes nothing); `dot install <topic>` runs a single one.
 Everything is configured and tweaked within `~/.dotfiles`.
 
 The main file you'll want to change right off the bat is `src/topics/zsh/zshrc.symlink`,

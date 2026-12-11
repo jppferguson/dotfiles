@@ -6,6 +6,7 @@
 
 # Local variables
 _DOTFILES_IGNORE=()
+failed_installers=()
 verbose='false'
 dryRunFlag=''
 
@@ -16,7 +17,10 @@ while getopts 'dv' flag; do
   case "${flag}" in
     d) dryRunFlag='true' ;;
     v) verbose='true' ;;
-    *) error "Unexpected option ${flag}" ;;
+    *)
+      echo "Usage: src/script/install [-d] [-v]  (-d: dry run, changes nothing; -v: verbose)" >&2
+      exit 2
+      ;;
   esac
 done
 
@@ -34,9 +38,22 @@ localSettings=~/.localrc
 # shellcheck disable=SC1090
 [ -f "$localSettings" ] && . "$localSettings"
 
+# Start from the saved list, so topics already marked never-install stay on it
+# unless the user chooses to install them this time
+_DOTFILES_IGNORE=("${DOTFILES_IGNORE[@]}")
 
 # Functions
 ###################
+
+# Removes a topic from the never-install list
+
+install_unignore () {
+  local topic=$1 kept=() entry
+  for entry in "${_DOTFILES_IGNORE[@]}"; do
+    [ "$entry" == "$topic" ] || kept+=("$entry")
+  done
+  _DOTFILES_IGNORE=("${kept[@]}")
+}
 
 # Gets the name of topic, we're going to install
 
@@ -118,16 +135,21 @@ install_run () {
   skip=${skip:-$skip_all}
 
   if [ "$install" == "true" ]; then
-    if [ ! "$dryRunFlag" == "true" ]; then
-      bash "${installer}"
+    if [ "$dryRunFlag" == "true" ]; then
+      print_success "Would install $script"
+    elif bash "${installer}"; then
+      install_unignore "$script"
+      print_success "Installed $script"
+    else
+      print_error "Failed to install" "$script"
+      failed_installers+=("$script")
     fi
-    print_success "Installed $script"
   fi
 
   if [ "$always_skip" == "true" ]; then
-    if [ ! "$dryRunFlag" == "true" ]; then
-      # add to DOTFILES_IGNORE array
-      _DOTFILES_IGNORE=("${_DOTFILES_IGNORE[@]}" "$script")
+    # add to DOTFILES_IGNORE array, once
+    if ! inArray "$script" "${_DOTFILES_IGNORE[@]}"; then
+      _DOTFILES_IGNORE+=("$script")
     fi
     print_success "Will never install $script"
   fi
@@ -146,7 +168,7 @@ install_run_all () {
   while IFS= read -r installer_path
   do
     install_scripts+=("$installer_path")
-  done < <(find ./src/topics -name install.sh -not -path "*/homebrew/*")
+  done < <(find ./src/topics -name install.sh -not -path "*/homebrew/*" | sort)
   local install_all=false always_skip_all=false skip_all=false
 
   for install_script in "${install_scripts[@]}"; do
@@ -159,15 +181,17 @@ install_run_all () {
 # Install all the things!
 install_run_all
 
-# Add DOTFILES_IGNORE stuff to a global array in .localrc
-_ignore_list="${_DOTFILES_IGNORE[*]}"
-DOTFILES_IGNORE="DOTFILES_IGNORE=( $_ignore_list )"
+# Add DOTFILES_IGNORE stuff to a global array in .localrc. A dry run changes nothing
+if [ ! "$dryRunFlag" == "true" ]; then
+  _ignore_list="${_DOTFILES_IGNORE[*]}"
+  DOTFILES_IGNORE="DOTFILES_IGNORE=( $_ignore_list )"
 
-# Check if the array already exists within .localrc
-if [ -f "$localSettings" ] && grep -q DOTFILES_IGNORE "$localSettings"; then
-   perl -pi -e "s/DOTFILES_IGNORE.*/$DOTFILES_IGNORE/g" "$localSettings"
-else
-   echo -e "\n# Ignore these dotfiles installers: \n$DOTFILES_IGNORE" >> "$localSettings"
+  # Check if the array already exists within .localrc
+  if [ -f "$localSettings" ] && grep -q DOTFILES_IGNORE "$localSettings"; then
+     perl -pi -e "s/DOTFILES_IGNORE.*/$DOTFILES_IGNORE/g" "$localSettings"
+  else
+     echo -e "\n# Ignore these dotfiles installers: \n$DOTFILES_IGNORE" >> "$localSettings"
+  fi
 fi
 
 
@@ -176,4 +200,8 @@ unset localSettings
 
 
 # and we're done...
+if [ "${#failed_installers[@]}" -gt 0 ]; then
+  print_error "These installers failed:" "${failed_installers[*]}"
+  exit 1
+fi
 print_fancy ".dotfiles installed"

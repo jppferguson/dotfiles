@@ -92,6 +92,12 @@ migrate_git_hooks () {
 }
 
 
+# Symlinks are only the first step: the installers set up the tools
+print_next_step () {
+  echo ''
+  print_success "symlinks done. Next, run src/script/install to go through the topic installers (dot install <topic> runs one)"
+}
+
 link_file () {
   local src=$1 dst=$2
 
@@ -197,4 +203,5 @@ then
   setup_gitconfig
   migrate_git_hooks src/topics/git/gitconfig.symlink "$DOTFILES"
   install_dotfiles
+  print_next_step
 fi

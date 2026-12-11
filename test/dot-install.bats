@@ -25,6 +25,13 @@ setup() {
   [[ "$output" != *"Unable to find script"* ]]
 }
 
+@test "dot install: with no topic prints a usage line naming src/script/install and exits non-zero" {
+  run "$REPO/src/bin/dot" install
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"Usage: dot install <topic>"* ]]
+  [[ "$output" == *"src/script/install"* ]]
+}
+
 @test "dot install: reports a topic with no install.sh and exits non-zero" {
   run "$REPO/src/bin/dot" install missing
   [ "$status" -eq 1 ]

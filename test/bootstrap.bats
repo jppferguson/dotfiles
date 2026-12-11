@@ -211,3 +211,18 @@ setup() {
   [ "$status" -eq 0 ]
   [ "$(git config --file "$HOME/.gitconfig.local" --get user.name)" = kept ]
 }
+
+@test "bootstrap: the last lines name src/script/install as the next step" {
+  local fixture="$BATS_TEST_TMPDIR/dotfiles"
+  mkdir -p "$fixture/src/script" "$fixture/src/functions" "$fixture/src/topics/demo"
+  cp "$BOOTSTRAP" "$(dirname "$BOOTSTRAP")/init" "$fixture/src/script/"
+  cp "$(dirname "$BOOTSTRAP")/../functions/general" "$fixture/src/functions/general"
+  echo demo > "$fixture/src/topics/demo/demo.symlink"
+  git init -q "$fixture"
+  touch "$HOME/.localrc" "$HOME/.gitconfig.local"
+
+  run env -u DOTFILES HOME="$HOME" bash "$fixture/src/script/bootstrap" < /dev/null
+  [ "$status" -eq 0 ]
+  [ -L "$HOME/.demo" ]
+  [[ "$(printf '%s\n' "$output" | tail -n 2)" == *"src/script/install"* ]]
+}
