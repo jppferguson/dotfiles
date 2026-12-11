@@ -105,5 +105,13 @@ settings need reverting by hand:
   Docker Desktop cask and make compinit print errors): `brew cleanup
   --prune-prefix`, or `rm` the two links. Check: `zsh -ic 'print
   $_comps[brew] $_comps[mise] $_comps[docker]'` prints three names.
+- Brewfile drift (each machine, now and after a long stretch of ad hoc installs; Mac mini
+  next): compare what is installed with what is declared, read-only:
+  `brew bundle check --file=src/topics/homebrew/Brewfile.symlink`, then `brew leaves`
+  and `brew list --cask` against `Brewfile.symlink` plus that machine's
+  `src/topics/homebrew/Brewfile.local`. Sort each undeclared item into the shared
+  Brewfile, `Brewfile.local`, unmanaged (a dependency or a one-off) or an uninstall
+  candidate, and run `src/script/brewfile-check <file>` on each Brewfile edited.
+  Never uninstall as part of the comparison; list candidates and run them by hand.
 - If the LocalStack token in `~/.localrc` was ever live, rotate it and delete
   the commented-out line (it was never committed, this is just hygiene).
