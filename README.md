@@ -69,6 +69,18 @@ src/script/bootstrap
 
 ## Additional Commands
 
+### Per-client git identities
+
+Commit identity lives in the per-machine `~/.gitconfig.local`, which the shared gitconfig includes last. To use a different identity for one client, add an `includeIf` to that file, **after** the default `[user]` block (git applies later values over earlier ones, so an include placed above it would be overridden), and keep client details out of this public repo:
+
+```ini
+# ~/.gitconfig.local, after the default [user] block
+[includeIf "gitdir:~/Development/Clients/<client>/"]
+    path = ~/.gitconfig.<client>
+```
+
+`~/.gitconfig.<client>` holds that client's own `[user]` name and email. The trailing slash on `gitdir:` matters: it makes the rule match every repository under that directory. Verify inside a client repo with `git config --show-origin --get user.email`, which should name `~/.gitconfig.<client>`; `test/git-client-identity.bats` guards the include order.
+
 ### Git Helpers
 
 The repository includes several custom git commands in `src/bin/`:
