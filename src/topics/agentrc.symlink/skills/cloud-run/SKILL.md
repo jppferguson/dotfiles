@@ -13,7 +13,7 @@ A cloud session gets one prompt and gets on with it:
 
 So everything it needs goes in the repo and in its prompt. Its deliverable is one pushed branch ending in a `cloud: report` commit. The Mac does the review, the PR, every doto write and the retro.
 
-This mirrors the personal-os flow (`~/Development/Personal/personal-os/docs/cloud-sessions.md`), which has its own project commands and pilot findings. Keep the comment formats the same, so both projects read alike.
+This mirrors the personal-os flow (`docs/cloud-sessions.md` in the personal-os checkout: `~/Development/Personal/personal-os` on the Mac mini, `~/Development/Personal/PersonalOS` on the MacBook Pro; use the first that exists), which has its own project commands and pilot findings. Keep the comment formats the same, so both projects read alike.
 
 Subcommands: `candidates`, `launch`, `status`, `review`, `retro`, `smoke`. With no subcommand, run `status` and suggest the next useful step.
 

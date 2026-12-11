@@ -9,6 +9,6 @@ General project context and shared guidelines are in AGENT_CONTEXT.md.
 
 ## gstack
 
-Use the `/browse` skill from gstack for all web browsing. Never use `mcp__claude-in-chrome__*` tools.
+Never use `mcp__claude-in-chrome__*` tools.
 
-Available gstack skills: `/office-hours`, `/plan-ceo-review`, `/plan-eng-review`, `/plan-design-review`, `/design-consultation`, `/design-shotgun`, `/design-html`, `/review`, `/ship`, `/land-and-deploy`, `/canary`, `/benchmark`, `/browse`, `/connect-chrome`, `/qa`, `/qa-only`, `/design-review`, `/setup-browser-cookies`, `/setup-deploy`, `/setup-gbrain`, `/retro`, `/investigate`, `/document-release`, `/codex`, `/cso`, `/autoplan`, `/plan-devex-review`, `/devex-review`, `/careful`, `/freeze`, `/guard`, `/unfreeze`, `/gstack-upgrade`, `/learn`.
+gstack skills registered under `~/.claude/skills` on the MacBook Pro: `/office-hours`, `/plan-ceo-review`, `/plan-eng-review`, `/review`, `/qa`, `/autoplan`, `/careful`, `/freeze`, `/unfreeze`, `/gstack-upgrade` and `/gstack-ship` (use this one, not `/ship`). The rest of the gstack pack (`/browse`, `/investigate`, `/cso` and others) is optional and only invocable on a machine where it has been installed: check `ls ~/.claude/skills` before relying on a skill, and do not assume the `/gstack` router reaches an uninstalled one.
