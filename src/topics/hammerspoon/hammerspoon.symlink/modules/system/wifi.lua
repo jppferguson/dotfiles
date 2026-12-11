@@ -34,8 +34,8 @@ end
 
 -- Get the wifi status
 m.status = function()
-  output = io.popen("networksetup -getairportpower en0", "r")
-  result = output:read()
+  local output = io.popen("networksetup -getairportpower en0", "r")
+  local result = output:read()
   return result:find(": On") and "on" or "off"
 end
 

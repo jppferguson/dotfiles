@@ -10,6 +10,7 @@ local m = {}
 local globals = jspoon.config
 local ufile = require('utils.file')
 local ufunctions = require('utils.functions')
+local alert = require('utils.alert').onScreen
 
 -- time constants
 local TIME = {}
@@ -387,7 +388,10 @@ local function checkPaths()
     if canRunWatcherModule(value) then
       ufile.runOnFiles( value.dir, function(files) watchDirectory(key, value, files) end)
     else
-      m.log.d('Could\'t check "' .. key .. '" watcher. Either module is not enabled or the '.. value.dir ..' directory doesn\'t exist.')
+      m.log.d(
+        'Could\'t check "' .. key .. '" watcher. Either module is not enabled or the '
+          .. value.dir .. ' directory doesn\'t exist.'
+      )
     end
   end
 end
@@ -424,7 +428,7 @@ m.stop = function()
   if timer then timer:stop() end
   timer = nil
 
-  for key,_ in pairs(watch) do stopWatcher(key, true) end
+  for key,_ in pairs(watch) do m.stopWatcher(key, true) end
 end
 
 return m

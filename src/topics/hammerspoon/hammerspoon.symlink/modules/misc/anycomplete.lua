@@ -31,7 +31,7 @@ m.complete = function()
           local ok, results = pcall(function() return hs.json.decode(data) end)
           if not ok then return end
 
-          choices = hs.fnutils.imap(results[2], function(result)
+          local choices = hs.fnutils.imap(results[2], function(result)
               return {
                   ["text"] = result,
               }

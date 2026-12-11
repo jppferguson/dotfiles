@@ -53,13 +53,12 @@ m.copyOrPaste = function(string, key)
     hs.eventtap.keyStrokes(string)
   else
     pasteboard.setContents(string)
-    last_change = pasteboard.changeCount()
   end
 end
 
 -- Populate the pasteboard menu
 m.populateMenu = function(key)
-  menuData = {}
+  local menuData = {}
   if (#m.history == 0) then
     table.insert(menuData, {title="None", disabled = true})
   else
@@ -84,7 +83,7 @@ end
 m.storeCopy = function()
   pasteboardCounter = pasteboard.changeCount()
   if pasteboardCounter > m.lastChange then
-    currentContents = pasteboard.getContents()
+    local currentContents = pasteboard.getContents()
     m.addToClipboard(currentContents)
     m.lastChange = pasteboardCounter
   end

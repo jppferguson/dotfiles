@@ -4,14 +4,11 @@
 local alert = {}
 
 
-function alert.onScreenNotification(message, useNotificationCenter, subtitle, infoText, callback, duration)
+function alert.onScreenNotification(message, useNotificationCenter, _subtitle, infoText, callback, duration)
 
-  local useNotificationCenter = useNotificationCenter == nil and true or useNotificationCenter
-  local autoWithdraw = autoWithdraw == nil and true or useNotificationCenter
-  local subtitle = subtitle or nil
-  local infoText = infoText or nil
-  local callback = callback or function() end
-  local duration = duration or 1
+  if useNotificationCenter == nil then useNotificationCenter = true end
+  callback = callback or function() end
+  duration = duration or 1
 
   if useNotificationCenter then
     local notification = hs.notify.new(callback)

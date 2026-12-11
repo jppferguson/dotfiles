@@ -104,7 +104,8 @@ m.activateLock = function()
 
   -- Create overlays for all screens
   for _, screen in ipairs(hs.screen.allScreens()) do
-    local instructionText = "Press " .. m.formatHotkey(m.config.unlockHotkey.mods, m.config.unlockHotkey.key) .. " to unlock"
+    local hotkeyLabel = m.formatHotkey(m.config.unlockHotkey.mods, m.config.unlockHotkey.key)
+    local instructionText = "Press " .. hotkeyLabel .. " to unlock"
     local frame = screen:frame()
     local overlay = hs.canvas.new(frame):show()
 

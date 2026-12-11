@@ -159,18 +159,20 @@ m.moveToScreen = function(screen)
   local win = hswindow.focusedWindow()
   local screens = 0
   for _ in pairs(hs.screen.allScreens()) do screens = screens + 1 end
-  hswindow.animationDuration = 0
 
   if not win then
     m.alertCannotManipulateWindow()
     return
   end
 
+  local previousAnimationDuration = hswindow.animationDuration
+  hswindow.animationDuration = 0
+
   if screens >= 2 then
     if screen == 'prev' then
       local prevScreen = win:screen():previous()
       win:moveToScreen(prevScreen)
-      alert("Previous Monitor - "..nextScreen:name().." ("..prevScreen:id()..")")
+      alert("Previous Monitor - "..prevScreen:name().." ("..prevScreen:id()..")")
     elseif screen == 'next' then
       local nextScreen = win:screen():next()
       win:moveToScreen(nextScreen)
@@ -181,7 +183,7 @@ m.moveToScreen = function(screen)
   end
 
   -- reset animation duration
-  hswindow.animationDuration = animationDuration
+  hswindow.animationDuration = previousAnimationDuration
 
 end
 
@@ -192,7 +194,6 @@ end
 m.pushWindow = function(direction)
   local win = hs.window.focusedWindow()
   local winGrid = hs.grid.get(win)
-  local result
 
   if not win then
     m.alertCannotManipulateWindow()
@@ -202,28 +203,28 @@ m.pushWindow = function(direction)
   if(direction == "up") then
     if(winGrid.y == 0) then
       -- make window shorter if we are at the top
-      result = hs.grid.resizeWindowShorter(win)
+      hs.grid.resizeWindowShorter(win)
     else
-      result = hs.grid.pushWindowUp(win)
+      hs.grid.pushWindowUp(win)
     end
   elseif(direction == "right") then
     if(winGrid.x == (m.config.grid.GRIDWIDTH - winGrid.w)) then
       -- make window thinner if we are at the right
-      result = hs.grid.resizeWindowThinner(win)
+      hs.grid.resizeWindowThinner(win)
     end
-    result = hs.grid.pushWindowRight(win)
+    hs.grid.pushWindowRight(win)
   elseif(direction == "down") then
     if(winGrid.y == (m.config.grid.GRIDHEIGHT - winGrid.h)) then
       -- make window shorter if we are at the top
-      result = hs.grid.resizeWindowShorter(win)
+      hs.grid.resizeWindowShorter(win)
     end
-    result = hs.grid.pushWindowDown(win)
+    hs.grid.pushWindowDown(win)
   elseif(direction == "left") then
     if(winGrid.x == 0) then
       -- make window thinner if we are at the left
-      result = hs.grid.resizeWindowThinner(win)
+      hs.grid.resizeWindowThinner(win)
     else
-      result = hs.grid.pushWindowLeft(win)
+      hs.grid.pushWindowLeft(win)
     end
   end
 end
