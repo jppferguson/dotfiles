@@ -1,6 +1,6 @@
 # Jamie ❤ ~/
 
-Dotfiles are all those files beginning with a "." in your user directory and make your system (particularly anything to do with the command line) work and look the way you want it.
+My macOS dotfiles. Everything lives in topic directories under `src/topics/` (shell config, symlinked dotfiles, installers and macOS defaults), set up by `src/script/bootstrap` and managed day to day with the `dot` command in `src/bin/`. The same repo carries the config for the AI coding agents I use (Claude Code, Codex and others), described under AI Agent Configuration below.
 
 ## Installation
 
@@ -10,15 +10,13 @@ Dotfiles are all those files beginning with a "." in your user directory and mak
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/jppferguson/dotfiles/main/src/script/setup)"
 ```
 
-`src/script/setup` installs the [Xcode Command Line Tools](https://developer.apple.com/downloads) (click through the dialog that opens) and Homebrew if they are missing, clones the repo to `~/.dotfiles` (or pulls if it is already there), then runs `src/script/bootstrap`. It is safe to re-run. Use `bash -c "$(curl …)"` rather than `curl … | bash`, so the bootstrap prompts can still read from the terminal. macOS only for now.
+`src/script/setup` installs the [Xcode Command Line Tools](https://developer.apple.com/downloads) (click through the dialog that opens) and Homebrew if they are missing, clones the repo to `~/.dotfiles` (or pulls if it is already there), then runs `src/script/bootstrap`. It is safe to re-run. Use `bash -c "$(curl …)"` rather than `curl … | bash`, so the bootstrap prompts can still read from the terminal. macOS only for now. It stops after bootstrap, so carry on with [the New Mac runbook](docs/machine-checklist.md#new-mac).
 
 ### Manual install with Git and the bootstrap script
 
 You can clone the repository wherever you want. (I like to keep it in `~/.dotfiles`).
 
 This needs the Xcode Command Line Tools for `git`; run `xcode-select --install` first on a fresh Mac.
-
-### Backups
 
 Fair warning: The bootstrap script *attempts* to backup existing dotfiles in your HOME directory, but to be safe you should probably make your own copy...
 
@@ -31,8 +29,10 @@ src/script/bootstrap
 This will symlink the appropriate files in `.dotfiles` to your home directory.
 Everything is configured and tweaked within `~/.dotfiles`.
 
-The main file you'll want to change right off the bat is `zsh/zshrc.symlink`,
+The main file you'll want to change right off the bat is `src/topics/zsh/zshrc.symlink`,
 which sets up a few paths that'll be different on your particular machine.
+
+Bootstrap stops once the links are in place: it does not install the Brewfile apps or reload your shell. [The New Mac runbook](docs/machine-checklist.md#new-mac) lists everything that follows, in the order that works on a machine with nothing set up.
 
 `dot` is the main command for managing your dotfiles environment.
 You can find this script in `src/bin/`. Run `dot help` to see all available commands.
@@ -56,7 +56,7 @@ You can find this script in `src/bin/`. Run `dot help` to see all available comm
 - **`dot unlink [--restore]`** - Remove the `$HOME` symlinks into the dotfiles; `--restore` copies back the newest `~/.dotfiles_backup` file for each
 - **`dot update`** - Update all packages via topgrade
 - **`dot upgrade`** - Alias for `dot update`
-- **`dot validate`** - Run every check: gitleaks over the full history, shellcheck, zsh syntax, markdownlint, actionlint over the GitHub workflows (`actions`), luacheck over the tracked Hammerspoon Lua (`lua`), a parse of every tracked YAML and TOML file (`config`) and tests. A check whose tool is not installed is skipped with a note on a local run and fails in CI; luacheck comes from the Brewfile locally. A global gitleaks pre-commit hook (`src/topics/git/hooks/`, enabled through `core.hooksPath` in the gitconfig) blocks staged secrets in every repo and hands off to each repo's own hooks. Repos that set their own `core.hooksPath` (husky) bypass it and need gitleaks added to their husky config. On a machine set up before the global hook existed, `dot symlink` adds `core.hooksPath` to the existing gitconfig and drops this repo's old `.githooks` setting; check with `git config --show-origin --get core.hooksPath`. To turn the scan off on one machine, run `git config --file ~/.gitconfig.local dotfiles.gitleaks false` (a repo can opt back in with `git config dotfiles.gitleaks true`); the repo's own hooks still run. Otherwise the hook refuses to commit when gitleaks is not installed
+- **`dot validate`** - Run every check: gitleaks over the full history, shellcheck, zsh syntax, markdownlint, actionlint over the GitHub workflows (`actions`), luacheck over the tracked Hammerspoon Lua (`lua`), a parse of every tracked YAML and TOML file (`config`) and tests. A check whose tool is not installed is skipped with a note on a local run and fails in CI; luacheck comes from the Brewfile locally. The global git hook that blocks staged secrets is described under [Git hooks and secret scanning](#git-hooks-and-secret-scanning)
 
 ### Manual Git-free install
 
@@ -66,6 +66,15 @@ To install these dotfiles without Git:
 cd; curl -#L https://github.com/jppferguson/dotfiles/tarball/main | tar -xzv --strip-components 1 --exclude={README.md}
 src/script/bootstrap
 ```
+
+## Git hooks and secret scanning
+
+A global gitleaks pre-commit hook (`src/topics/git/hooks/`, enabled through `core.hooksPath` in the gitconfig) blocks staged secrets in every repo and hands off to each repo's own hooks.
+
+- Repos that set their own `core.hooksPath` (husky) bypass it and need gitleaks added to their husky config.
+- On a machine set up before the global hook existed, `dot symlink` adds `core.hooksPath` to the existing gitconfig and drops this repo's old `.githooks` setting; check with `git config --show-origin --get core.hooksPath`.
+- To turn the scan off on one machine, run `git config --file ~/.gitconfig.local dotfiles.gitleaks false` (a repo can opt back in with `git config dotfiles.gitleaks true`); the repo's own hooks still run.
+- Otherwise the hook refuses to commit when gitleaks is not installed.
 
 ## Additional Commands
 
@@ -118,27 +127,20 @@ Anything named `aliases.sh` is picked up by `loadAllAliases` (`src/functions/com
 
 The recognised file names are listed under Components below; the "Topic contract" section of [AGENT_CONTEXT.md](AGENT_CONTEXT.md) has the full table of when each runs and which topics ship which scripts.
 
-### Key Topics Included
+### Topics
 
-- **bash** - Bash shell configuration
-- **docker** - Adds OrbStack CLI tools (docker, orb) to PATH
-- **duti** - Default application settings for file types on macOS
-- **ghostty** - Ghostty terminal configuration
-- **git** - Git configuration and custom commands
-- **hammerspoon** - macOS automation and window management
-- **herdr** - Herdr terminal workspace manager configuration
+Every directory under `src/topics/` is a topic: run `ls src/topics` for the full list. The ones that need a word of explanation:
+
+- **atuin** - Shell history search and sync; log in with the existing key on each machine (see the [New Mac runbook](docs/machine-checklist.md#new-mac))
+- **docker** - Adds OrbStack CLI tools (docker, orb) to PATH and its completions to `fpath`
 - **homebrew** - Package management via Brewfile; put apps that only belong on one machine in a gitignored `src/topics/homebrew/Brewfile.local` (same syntax), which `dot install homebrew`, `src/script/update` and `dot update` (via a topgrade command) apply after the shared Brewfile
-- **kimi-code** - Adds the Kimi Code CLI to PATH
-- **macos** - macOS system defaults (YAML-based configuration)
+- **macos** - macOS system defaults (YAML-based configuration in `src/topics/macos/defaults/`, per-machine overrides in a gitignored `defaults-local/`) and an optional one-off `first-run.sh`
 - **mise** - Version manager for Node.js, Ruby and other tools: global pins and npm CLIs in `.config/mise/config.toml.symlink`, and `dot install mise` to install mise and the pinned tools
-- **node** - Node.js aliases
-- **prezto** - Zsh framework configuration
 - **private-backup** - LaunchAgent that backs up files with private values (the files listed in `paths.txt`, such as Claude Desktop's MCP config) to the private `dotfiles-private` repo under `machines/<LocalHostName>/`, so each machine keeps its own history
 - **rela** - Rela local agent guard: a `codex` wrapper, a Claude Code hook and a Hermes plugin that refuse to run where a checkout's `.context/policy.yaml` denies the agent
 - **ssh** - Shared SSH client config with an untracked `~/.ssh/config.local` for private hosts
-- **topgrade** - Tool for updating all package managers at once
-- **vs-code** - Visual Studio Code settings and keybindings
-- **zsh** - Zsh shell configuration
+- **temp-sweeper** - LaunchAgent that hourly removes the temp files that test runs leak (build dirs, caches, stale sockets)
+- **agentrc.symlink** and **claude** - AI agent configuration, below
 
 ## AI Agent Configuration
 

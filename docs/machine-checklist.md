@@ -3,6 +3,61 @@
 One-off manual steps for physical machines. These are not code changes, so they
 live here rather than in the doto backlog.
 
+## New Mac
+
+The manual part of setting up a machine with nothing on it, in the order that
+works: `src/script/setup` stops after bootstrap, so the Brewfile apps, the
+logins and the per-topic installers all come after it. The steps were inferred
+from a working machine rather than from a real rebuild, so correct this list
+the next time one is done.
+
+1. Run the one-command install from the README and answer its prompts. It
+   installs the Xcode Command Line Tools (click through the dialog) and
+   Homebrew, clones the repo to `~/.dotfiles`, then runs `src/script/bootstrap`,
+   which creates an empty `~/.localrc`, asks for your git name and email (saved
+   in `~/.gitconfig.local`) and symlinks the `*.symlink` files into `$HOME`.
+   If a client needs a different commit identity, add an `includeIf` for their
+   directory to `~/.gitconfig.local`, after the default `[user]` block (see
+   "Per-client git identities" in the README).
+2. Open a new terminal window so zsh loads the new `~/.zshrc` and `src/bin`
+   (including `dot`) is on `PATH`. Until then, run `~/.dotfiles/src/bin/dot`.
+   Check with `dot help`.
+3. Sign in to the App Store (App Store app, Sign In), because the `mas`
+   entries in the Brewfile cannot install otherwise. This must come before step 5.
+4. Optional per-machine files, before the installers read them:
+   `~/.ssh/config.local` for private hosts, `src/topics/homebrew/Brewfile.local`
+   for apps that belong on this machine only, `src/topics/macos/defaults-local/*.yaml`
+   for defaults that differ here (all gitignored), and any exports for
+   `~/.localrc`.
+5. `dot install homebrew`: applies the Brewfile (and `Brewfile.local`), which
+   installs the tools every later step uses (`gh`, `mise`, `atuin`,
+   `macos-defaults`, 1Password, Alfred, OrbStack and the rest). It is slow.
+6. Sign in to 1Password and, in Settings > Developer, turn on its SSH agent.
+7. `gh auth login` (choose HTTPS, so `gh` becomes the git credential helper).
+   This must come before `private-backup`.
+8. The remaining installers, once each (or `src/script/install` to be offered
+   every one): `dot install ssh`, `dot install mise`, `dot install prezto`,
+   `dot install z`, `dot install fonts`, `dot install duti`,
+   `dot install hammerspoon`, `dot install vs-code`, `dot install herdr`,
+   `dot install atuin`, `dot install claude`, `dot install rela` (only where Hermes
+   runs), `dot install temp-sweeper`, `dot install private-backup` and
+   `dot install macos` (applies the macOS defaults; needs `macos-defaults` from step 5).
+9. atuin: `atuin login -u <user>` and paste the key from 1Password, then
+   `atuin import auto` and `atuin sync`. The commands are in
+   `src/topics/atuin/completion.zsh`. Only the very first machine runs
+   `atuin register` instead.
+10. Optional, once only: `bash src/topics/macos/first-run.sh`. It has side
+    effects, so read this first: it deletes the Launchpad databases (the layout
+    resets), turns off automatic Time Machine backups, rebuilds the Launch
+    Services "Open With" database, rebuilds the Spotlight index (and excludes
+    `/Volumes` from it), sets the time zone, unhides `~/Library` and `/Volumes`,
+    shows the hostname at the login window (`sudo defaults write /Library/Preferences/com.apple.loginwindow AdminHostInfo HostName`), and needs `sudo`. It is not run by any installer or by `dot macos`.
+11. Alfred: enter the licence, then point Preferences > Advanced > Syncing at
+    the preferences sync folder so workflows and settings load.
+12. Restart the Mac, so the defaults, the LaunchAgents and the login items
+    all start from a clean boot. Then run `dot validate` and `dot claude status`
+    to confirm the checks and the links are healthy.
+
 ## Apply on existing machines (one-off, manual)
 
 - atuin shell history (each machine, after `dot install atuin` and
