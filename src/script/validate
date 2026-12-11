@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 #
-# Run every dotfiles check: secrets, shellcheck, zsh syntax, markdown and the test suite.
-# Pass check names to run a subset, e.g. `validate shellcheck zsh`.
+# Run every dotfiles check: secrets, shellcheck, zsh syntax, markdown, GitHub
+# workflow lint (actions), Hammerspoon Lua lint (lua), YAML and TOML parsing
+# (config) and the test suite. Pass check names to run a subset, e.g.
+# `validate shellcheck zsh`.
 #
 ###############################################################################
 
@@ -44,6 +46,52 @@ check_zsh () {
   return "$failed"
 }
 
+# tool_missing <tool> <how to get it>: succeeds, printing why, when the tool is
+# not on PATH, and sets missing_status for the caller to return. CI (CI is set)
+# fails the check; a local run skips it with a note, so a machine that has not
+# installed every checker can still run the rest.
+tool_missing () {
+  command -v "$1" > /dev/null && return 1
+  if [ -n "${CI:-}" ]
+  then
+    echo "$1 is not installed ($2)" >&2
+    missing_status=1
+  else
+    echo "skipped: $1 is not installed ($2)"
+    missing_status=0
+  fi
+  return 0
+}
+
+check_actions () {
+  ! tool_missing actionlint "mise install" || return "$missing_status"
+  # Workflows only: dependabot.yml is not one, and is covered by the config check
+  git ls-files -z '.github/workflows/*.yml' '.github/workflows/*.yaml' | xargs -0 actionlint
+}
+
+check_lua () {
+  ! tool_missing luacheck "brew install luacheck, or apt install lua-check" || return "$missing_status"
+  # Tracked files only (the gitignored config.lua, init-local.lua and the
+  # downloaded Spoons stay out), linted from the directory holding .luacheckrc
+  (cd src/topics/hammerspoon/hammerspoon.symlink && git ls-files -z -- '*.lua' | xargs -0 luacheck --config .luacheckrc)
+}
+
+check_config () {
+  ! tool_missing yq "mise install" || return "$missing_status"
+  # Every tracked YAML and TOML file, including the .symlink names the dot
+  # topics use, must parse. Only parsed here; none of it is evaluated
+  local failed=0 file format
+  while IFS= read -r -d '' file
+  do
+    case $file in
+      *.toml | *.toml.symlink) format=toml ;;
+      *) format=yaml ;;
+    esac
+    yq --input-format "$format" --output-format yaml '.' "$file" > /dev/null || { echo "does not parse: $file" >&2; failed=1; }
+  done < <(git ls-files -z -- '*.yml' '*.yaml' '*.toml' '*.yml.symlink' '*.yaml.symlink' '*.toml.symlink')
+  return "$failed"
+}
+
 check_markdown () {
   # Tracked files only, so untracked scratch notes never fail the check;
   # vendored and generated paths are excluded in .markdownlint-cli2.jsonc
@@ -55,7 +103,7 @@ check_test () {
 }
 
 checks=("$@")
-[ ${#checks[@]} -eq 0 ] && checks=(secrets shellcheck zsh markdown test)
+[ ${#checks[@]} -eq 0 ] && checks=(secrets shellcheck zsh markdown actions lua config test)
 
 failed=()
 for check in "${checks[@]}"

@@ -1,6 +1,6 @@
 
 -- Airpods
---   "Fix" shity Airpods bug by not automatically 
+--   "Fix" shity Airpods bug by not automatically
 --   setting a bluetooth audio input device
 --   From: <http://ssrubin.com/posts/fixing-macos-bluetooth-headphone-audio-quality-issues-with-hammerspoon.html>
 -----------------------------------------------

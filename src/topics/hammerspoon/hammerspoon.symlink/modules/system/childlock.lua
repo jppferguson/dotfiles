@@ -97,7 +97,7 @@ m.activateLock = function()
     hs.eventtap.event.types.scrollWheel,
     hs.eventtap.event.types.otherMouseDown,
     hs.eventtap.event.types.otherMouseUp
-  }, function(event)
+  }, function()
     return true -- block all mouse input
   end)
   -- mouseInterceptor:start()
@@ -107,8 +107,6 @@ m.activateLock = function()
     local instructionText = "Press " .. m.formatHotkey(m.config.unlockHotkey.mods, m.config.unlockHotkey.key) .. " to unlock"
     local frame = screen:frame()
     local overlay = hs.canvas.new(frame):show()
-    local textWidth = 600
-    local textHeight = 50
 
     overlay[1] = {
       type = "rectangle",
@@ -165,9 +163,9 @@ m.activateLock = function()
 
   -- Follow the mouse
   mouseTracker = hs.timer.doEvery(0.05, function()
-    local pos = hs.mouse.absolutePosition()
+    local mousePosition = hs.mouse.absolutePosition()
     if customCursor then
-      customCursor:topLeft({ x = pos.x - m.config.cursorSize, y = pos.y - m.config.cursorSize })
+      customCursor:topLeft({ x = mousePosition.x - m.config.cursorSize, y = mousePosition.y - m.config.cursorSize })
     end
   end)
 

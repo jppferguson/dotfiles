@@ -4,7 +4,6 @@
 -----------------------------------------------
 local m = {}
 
-local hotkey = require "hs.hotkey"
 local alert = require "hs.alert"
 local isActive = true
 
@@ -23,7 +22,6 @@ m.config = {
 }
 
 m.handleMovingWindows = function(appName, app)
-  local screens = hs.screen.allScreens()
   if isActive == false then
     return
   end

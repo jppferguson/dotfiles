@@ -246,7 +246,7 @@ m.config = {
 
 -- catch if you try to move to the same directory
 local function isMovingToSameDirectory(key, file, toPath)
-  local parent, filename, ext = ufile.splitPath(file)
+  local _, filename = ufile.splitPath(file)
   local to = toPath .. '/' .. filename
   if file == to then
     m.log.e('[' .. key .. "] Trying to move file to same directory:\n  " .. file .. " to\n  " .. to)

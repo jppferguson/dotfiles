@@ -25,7 +25,7 @@ m.complete = function()
   chooser:queryChangedCallback(function(string)
       local query = hs.http.encodeForQuery(string)
 
-      hs.http.asyncGet(string.format(GOOGLE_ENDPOINT, query), nil, function(status, data)
+      hs.http.asyncGet(string.format(GOOGLE_ENDPOINT, query), nil, function(_, data)
           if not data then return end
 
           local ok, results = pcall(function() return hs.json.decode(data) end)

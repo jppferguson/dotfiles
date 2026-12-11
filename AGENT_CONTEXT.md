@@ -136,7 +136,7 @@ bash src/topics/macos/first-run.sh
 - Mirror the function under test (e.g., `functions.bats` for `src/functions/general`)
 - Follow the `@test "function(): does thing"` pattern
 - Remove `skip` guards once a scenario is implemented
-- Always run `dot validate` (secrets, shellcheck, zsh syntax, markdown, tests) before opening a PR
+- Always run `dot validate` (secrets, shellcheck, zsh syntax, markdown, actions, lua, config, tests) before opening a PR
 - Extend coverage whenever introducing new shell utilities
 - Capture terminal excerpts or screenshots when you touch interactive commands so reviewers can confirm UX changes.
 
@@ -151,7 +151,7 @@ bats test/functions.bats
 ## Package Management
 
 - **Primary**: Homebrew (see Brewfile.symlink)
-- **Node.js and other runtimes**: managed by mise; the global pins are shared by every machine in `src/topics/mise/.config/mise/config.toml.symlink` (Node and Rust are fuzzy, so each host may run a different 24.x / 1.x), and project `.tool-versions` or `mise.toml` files override them. pnpm is mise's standalone build there too (it switches to a project's `packageManager` version itself). Global npm CLIs go in the same file as `npm:` tools rather than `npm i -g`, since topgrade's `mise upgrade` + `mise prune` replaces the Node install. The repo's own `mise.toml` pins the tools `dot validate` and CI need (bats, gitleaks, markdownlint-cli2, shellcheck); gitleaks also stays in the Brewfile for the global pre-commit hook
+- **Node.js and other runtimes**: managed by mise; the global pins are shared by every machine in `src/topics/mise/.config/mise/config.toml.symlink` (Node and Rust are fuzzy, so each host may run a different 24.x / 1.x), and project `.tool-versions` or `mise.toml` files override them. pnpm is mise's standalone build there too (it switches to a project's `packageManager` version itself). Global npm CLIs go in the same file as `npm:` tools rather than `npm i -g`, since topgrade's `mise upgrade` + `mise prune` replaces the Node install. The repo's own `mise.toml` pins the tools `dot validate` and CI need (actionlint, bats, gitleaks, markdownlint-cli2, shellcheck, yq); gitleaks also stays in the Brewfile for the global pre-commit hook, and luacheck (not in the mise registry) comes from the Brewfile locally and from apt (`lua-check`) in CI and `src/script/test-linux`
 - **Updates**: topgrade updates all package managers at once; `topgrade.toml.symlink`'s `[commands]` block owns global npm package updates (`npm update --location global --force`) — `node/npm-global` and `node/update.sh` were removed as dead code, since `dot update` never called them
 
 ## Security & Configuration

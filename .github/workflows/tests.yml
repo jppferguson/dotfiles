@@ -19,22 +19,23 @@ jobs:
     steps:
       - name: Check out repository code
         uses: actions/checkout@v7
-      - name: Install zsh
-        run: sudo apt-get update && sudo apt-get install -y zsh
-      # shellcheck and markdownlint-cli2 at the versions pinned in mise.toml
+      - name: Install zsh and luacheck
+        run: sudo apt-get update && sudo apt-get install -y zsh lua-check
+      # shellcheck, markdownlint-cli2, actionlint and yq at the versions pinned in mise.toml
       - uses: jdx/mise-action@v5
-      - name: Shellcheck, zsh syntax and markdown
-        run: bash src/script/validate shellcheck zsh markdown
+      - name: Shellcheck, zsh syntax, markdown, workflows, Lua and config parsing
+        run: bash src/script/validate shellcheck zsh markdown actions lua config
 
   test:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository code
         uses: actions/checkout@v7
-      - name: Install zsh
-        run: sudo apt-get update && sudo apt-get install -y zsh
-      # bats and gitleaks at the versions pinned in mise.toml. The git hook
-      # tests run the real gitleaks; 8.19+ is needed for `gitleaks git`
+      - name: Install zsh and luacheck
+        run: sudo apt-get update && sudo apt-get install -y zsh lua-check
+      # bats, gitleaks, actionlint and yq at the versions pinned in mise.toml.
+      # The git hook tests run the real gitleaks (8.19+ is needed for
+      # `gitleaks git`); the validate tests run actionlint, luacheck and yq
       - uses: jdx/mise-action@v5
       - name: Tests
         shell: bash

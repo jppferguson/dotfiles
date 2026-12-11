@@ -1,9 +1,13 @@
 # Tools the repo's own checks need (dot validate, src/script/test, CI and
 # src/script/test-linux). Pinned so every machine and CI run the same versions.
+# luacheck is not in the mise registry: it comes from the Brewfile locally and
+# apt (lua-check) in CI and src/script/test-linux.
 # gitleaks also stays in the Brewfile, since the global pre-commit hook needs
 # it in every repo and in GUI git clients that never load mise
 [tools]
+actionlint = "1.7.12"
 bats = "1.14.0"
 gitleaks = "8.30.1"
 markdownlint-cli2 = "0.23.3"
 shellcheck = "0.11.0"
+yq = "4.54.2"

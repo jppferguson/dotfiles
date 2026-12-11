@@ -88,9 +88,6 @@ m.increment = function(increment, increase)
 
   local win = hswindow.focusedWindow()
   local f = win:frame()
-  local screen = win:screen()
-  local max = screen:frame()
-
   if not win then
     m.alertCannotManipulateWindow()
     return

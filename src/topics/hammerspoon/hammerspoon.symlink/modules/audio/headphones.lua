@@ -10,7 +10,7 @@ m.config = {
 }
 
 -- Mute on headphone jack plugged/unplugged
-m.audioCallback = function(uid, eventName, eventScope, channelIdx)
+m.audioCallback = function(_, eventName)
   if eventName == 'jack' then
     alert.show(m.config.message)
     hs.audiodevice.defaultOutputDevice():setVolume(0)

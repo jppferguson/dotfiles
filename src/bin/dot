@@ -48,7 +48,7 @@ sub_help () {
   echo "   unlink [--restore]   Remove the \$HOME symlinks into the dotfiles (--restore copies back the newest ~/.dotfiles_backup file for each)"
   echo "   update           Update packages and pkg managers (brew, casks, cargo, pip3, npm, gems, macOS)"
   echo "   upgrade          Alias for update"
-  echo "   validate {check} Run all checks, or only the named ones (secrets shellcheck zsh markdown test)"
+  echo "   validate {check} Run all checks, or only the named ones (secrets shellcheck zsh markdown actions lua config test)"
 }
 
 sub_clean () {

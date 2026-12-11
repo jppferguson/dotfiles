@@ -10,6 +10,7 @@ brew 'dockutil'
 brew 'duti'
 brew 'gitleaks'
 brew 'jq'
+brew 'luacheck'
 brew 'topgrade'
 
 # Shell history synced across machines (config in the atuin topic)

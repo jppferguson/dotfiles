@@ -3,7 +3,6 @@
 --   Jiggle the mouse every x seconds
 -----------------------------------------------
 local m = {}
-local hotkey = require "hs.hotkey"
 local alert = require "hs.alert"
 local isActive = true
 local lastCheckedMousePosition = hs.mouse.absolutePosition()
@@ -87,7 +86,7 @@ m.moveMouse = function(x1,y1,x2,y2,sleepInMillis)
   local xinc = xdiff / loop
   local yinc = ydiff / loop
   sleepInMillis = math.floor((sleepInMillis * 1000) / loop)
-  for i=1,loop do
+  for _=1,loop do
   x1 = x1 + xinc
   y1 = y1 + yinc
   hs.mouse.absolutePosition({x = math.floor(x1), y = math.floor(y1)})

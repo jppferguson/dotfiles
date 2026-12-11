@@ -57,7 +57,7 @@ m.makeShortcutReplacements = function(str)
   if (type(str) == "table") then
     local newStr1 = ""
     local newStr2
-    for key, value in pairs(str) do
+    for _, value in pairs(str) do
       if (type(value) == "string") then
         newStr2 = m.makeShortcutReplacements(value)
         newStr1 = newStr1 .. newStr2

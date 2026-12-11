@@ -22,16 +22,25 @@ if [ -z "$gitleaks_version" ]; then
   exit 1
 fi
 
+actionlint_version=$(sed -n 's/^actionlint = "\(.*\)"$/\1/p' "$DOTFILES/mise.toml")
+yq_version=$(sed -n 's/^yq = "\(.*\)"$/\1/p' "$DOTFILES/mise.toml")
+if [ -z "$actionlint_version" ] || [ -z "$yq_version" ]; then
+  echo "test-linux: no actionlint or yq pin in mise.toml" >&2
+  exit 1
+fi
+
 # amd64 to match the runner. The repo is mounted read-only and copied in, so
 # nothing the tests do can touch this checkout. Tests run as a non-root user,
 # as on the runner, since root ignores file permissions
 docker run --rm --platform linux/amd64 \
   -v "$DOTFILES":/src:ro \
   -e GITLEAKS_VERSION="$gitleaks_version" \
+  -e ACTIONLINT_VERSION="$actionlint_version" \
+  -e YQ_VERSION="$yq_version" \
   ubuntu:24.04 bash -euo pipefail -c '
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq > /dev/null
-    apt-get install -y -qq bats ca-certificates curl git jq rsync unzip zip zsh > /dev/null
+    apt-get install -y -qq bats ca-certificates curl git jq lua-check rsync unzip zip zsh > /dev/null
     cd /tmp
     base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
     curl -fsSLO "$base/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
@@ -39,6 +48,21 @@ docker run --rm --platform linux/amd64 \
     grep "linux_x64.tar.gz" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c - > /dev/null
     tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
     install gitleaks /usr/local/bin/gitleaks
+    # actionlint and yq, the versions pinned in mise.toml, for the validate checks
+    base="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
+    curl -fsSLO "$base/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+    curl -fsSLO "$base/actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+    grep "linux_amd64.tar.gz" "actionlint_${ACTIONLINT_VERSION}_checksums.txt" | sha256sum -c - > /dev/null
+    tar -xzf "actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" actionlint
+    install actionlint /usr/local/bin/actionlint
+    base="https://github.com/mikefarah/yq/releases/download/v${YQ_VERSION}"
+    curl -fsSLO "$base/yq_linux_amd64.tar.gz"
+    curl -fsSLO "$base/checksums"
+    curl -fsSLO "$base/checksums_hashes_order"
+    column=$(( $(grep -n "^SHA-256$" checksums_hashes_order | cut -d: -f1) + 1 ))
+    echo "$(awk -v f=yq_linux_amd64.tar.gz -v c="$column" "\$1 == f { print \$c }" checksums)  yq_linux_amd64.tar.gz" | sha256sum -c - > /dev/null
+    tar -xzf yq_linux_amd64.tar.gz ./yq_linux_amd64
+    install yq_linux_amd64 /usr/local/bin/yq
     useradd -m runner
     cp -R /src /home/runner/dotfiles
     chown -R runner /home/runner/dotfiles

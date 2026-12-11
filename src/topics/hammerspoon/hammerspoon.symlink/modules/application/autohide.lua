@@ -4,7 +4,6 @@
 -----------------------------------------------
 local m = {}
 
-local hotkey = require "hs.hotkey"
 local alert = require "hs.alert"
 local isActive = true
 

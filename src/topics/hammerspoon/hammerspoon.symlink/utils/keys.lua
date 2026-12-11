@@ -2,7 +2,6 @@
 -- Key binding and utilities
 -----------------------------------------------
 local keys = {}
-local alert = jspoon.utils.alert
 local log = hs.logger.new('Keys', "debug").i
 local hotkey = require "hs.hotkey"
 
@@ -60,7 +59,7 @@ end
 
 
 function keys.getTriggersFromModules(modules)
-  for moduleName, moduleValues in pairs(modules) do
+  for _, moduleValues in pairs(modules) do
     if(moduleValues.triggers) then
       keys.setTriggers(moduleValues.triggers)
     end
@@ -97,7 +96,7 @@ end
 
 
 function keys.activate()
-  for index, key in pairs(keys.bound) do
+  for _, key in pairs(keys.bound) do
     key:enable()
   end
   log("Keys activated")
@@ -105,7 +104,7 @@ end
 
 
 function keys.deactivate()
-  for index, key in pairs(keys.bound) do
+  for _, key in pairs(keys.bound) do
     key:disable()
   end
   log("Keys deactivated")

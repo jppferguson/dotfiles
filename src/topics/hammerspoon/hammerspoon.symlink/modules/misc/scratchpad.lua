@@ -76,7 +76,7 @@ local function removeLine(line)
   f:close()
 
   ufile.move(tmpfile, m.config.file, true,
-    function(output) end,
+    function() end,
     function(err) alert.show('Error updating Scratchpad file: ' .. err) end
   )
 end

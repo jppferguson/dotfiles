@@ -132,7 +132,7 @@ end
 -- and that extension does not exist in the given hiddenExtensions table.
 lib.unhideExtension = function(file, ext, hiddenExtensions)
   if ext == nil or hiddenExtensions == nil or hiddenExtensions[ext] == nil then
-    local function unhide(exitCode, stdOut, stdErr)
+    local function unhide(exitCode, stdOut)
       if exitCode == 0 and tonumber(stdOut) == 1 then
         hs.task.new('/usr/bin/SetFile', nil, {'-a', 'e', file}):start()
       end

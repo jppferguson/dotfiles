@@ -63,7 +63,7 @@ m.populateMenu = function(key)
   if (#m.history == 0) then
     table.insert(menuData, {title="None", disabled = true})
   else
-    for k, v in pairs(m.history) do
+    for _, v in pairs(m.history) do
       if string.len(v) > m.config.menubar.width then
         table.insert(menuData, 1,
           {title=string.sub(v, 0, m.config.menubar.width).."…",
