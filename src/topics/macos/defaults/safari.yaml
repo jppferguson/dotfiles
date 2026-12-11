@@ -37,14 +37,6 @@ data:
     AutoFillCreditCardData: false
     AutoFillMiscellaneousForms: false
 
-    # Disable Java
-    WebKitJavaEnabled: false
-    com.apple.Safari.ContentPageGroupIdentifier.WebKit2JavaEnabled: false
-    com.apple.Safari.ContentPageGroupIdentifier.WebKit2JavaEnabledForLocalFiles: false
-
-    # Enable "Do Not Track"
-    SendDoNotTrackHTTPHeader: true
-
     # Making Safari's search banners default to Contains instead of Starts With
     FindOnPageMatchesWordStartsOnly: false
 

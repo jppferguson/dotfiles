@@ -23,9 +23,4 @@ data:
     NSStatusItem Visible com.apple.menuextra.volume: false
     dontAutoLoad:
       - /System/Library/CoreServices/Menu Extras/AirPort.menu
-      - /System/Library/CoreServices/Menu Extras/Clock.menu
-      - /System/Library/CoreServices/Menu Extras/Displays.menu
       - /System/Library/CoreServices/Menu Extras/TimeMachine.menu
-      - /System/Library/CoreServices/Menu Extras/User.menu
-      - /System/Library/CoreServices/Menu Extras/Volume.menu
-      - /System/Library/CoreServices/Menu Extras/WWAN.menu
