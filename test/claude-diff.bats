@@ -81,13 +81,28 @@ setup() {
   [[ "$output" == *"is a symlink, expected a generated merge"* ]]
 }
 
+# A portable snapshot of ~/.claude (BSD and GNU stat disagree on -f): every
+# directory, a checksum of every regular file, and each symlink with its target
+# so a renamed link or two swapped targets show
+claude_snapshot() {
+  (
+    cd "$HOME" || exit 1
+    find .claude -type d
+    find .claude -type f -exec cksum {} +
+    find .claude -type l | while IFS= read -r link; do
+      printf '%s -> %s\n' "$link" "$(readlink "$link")"
+    done
+  ) | sort
+}
+
 @test "diff: is read-only" {
   echo '{"model": "sonnet"}' > "$HOME/.claude/settings.json"
   ln -sfn "$BATS_TEST_TMPDIR/elsewhere" "$HOME/.claude/statusline.sh"
-  before="$(cd "$HOME" && find .claude -exec stat -f '%N %m %z %Y' {} + | sort; cat .claude/settings.json)"
+  echo keep > "$HOME/.claude/history.jsonl"
+  before="$(claude_snapshot)"
   run bash "$TOPIC/update.sh" diff
   [ "$status" -eq 0 ]
-  after="$(cd "$HOME" && find .claude -exec stat -f '%N %m %z %Y' {} + | sort; cat .claude/settings.json)"
+  after="$(claude_snapshot)"
   [ "$before" = "$after" ]
 }
 
