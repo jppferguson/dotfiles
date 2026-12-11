@@ -50,7 +50,8 @@ m.jiggle = function()
   local initialMouse = hs.mouse.absolutePosition()
   local currentMouse = initialMouse
 
-  if math.floor(lastCheckedMousePosition.x) == math.floor(currentMouse.x) and math.floor(lastCheckedMousePosition.y) == math.floor(currentMouse.y) then
+  if math.floor(lastCheckedMousePosition.x) == math.floor(currentMouse.x)
+    and math.floor(lastCheckedMousePosition.y) == math.floor(currentMouse.y) then
     -- alert.show("Mouse has not moved")
     lastCheckedMousePosition = currentMouse
     -- currentMouse = m.jiggleStep(currentMouse, 0, 20)

@@ -7,8 +7,8 @@
 local m = {}
 local alert = jspoon.utils.alert
 
-lastSetDeviceTime = os.time()
-lastInputDevice = nil
+local lastSetDeviceTime = os.time()
+local lastInputDevice = nil
 
 
 m.config = {
@@ -20,9 +20,9 @@ m.audioCallback = function(arg)
   if arg == 'dev#' then
       lastSetDeviceTime = os.time()
   elseif arg == 'dIn ' and os.time() - lastSetDeviceTime < 2 then
-      inputDevice = hs.audiodevice.defaultInputDevice()
+      local inputDevice = hs.audiodevice.defaultInputDevice()
       if inputDevice:transportType() == 'Bluetooth' then
-          internalMic = lastInputDevice or hs.audiodevice.findInputByName('Built-in Microphone')
+          local internalMic = lastInputDevice or hs.audiodevice.findInputByName('Built-in Microphone')
           internalMic:setDefaultInputDevice()
           alert.simple(m.config.message, 1)
       end
