@@ -4,6 +4,7 @@ Change: pick up and complete exactly ONE task by running {{PICKUP}}. Let it choo
 
 Constraints:
 
+- Do not spawn subagents of your own. Do the work with your own tools; if something needs broad research you cannot finish in a few calls, say so in your report.
 - Follow {{PICKUP}} in full, with TWO exceptions:
   1. SHIP LOCK. Before shipping:
      - Rebase onto the current {{BASE_BRANCH}} and rerun your checks. Then compare `git diff --numstat {{BASE_BRANCH}}...HEAD` with `git diff --numstat {{BASE_BRANCH}} HEAD`. If they differ, your base is stale and a merge would revert someone else's commit, so rebase again.

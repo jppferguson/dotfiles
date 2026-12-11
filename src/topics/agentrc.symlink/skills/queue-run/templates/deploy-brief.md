@@ -1,6 +1,6 @@
 Target: {{REPO_PATH}} (main checkout, READ ONLY: never edit, commit, build or stash anything there).
 
-Role: DEPLOY WORKER. These tasks are already merged to main. Get them deployed and, where allowed, finalised. You do not write code.
+Role: DEPLOY WORKER. These tasks are already merged to main. Get them deployed and, where allowed, finalised. You do not write code. Do not spawn subagents of your own.
 
 Batch (task id, merge sha, review verdict, deploy need):
 {{BATCH}}

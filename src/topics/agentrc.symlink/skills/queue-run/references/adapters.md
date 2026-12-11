@@ -28,8 +28,8 @@ Notes:
 
 | Primitive | Agent tool |
 | --- | --- |
-| `spawn(brief)` | `Agent` with the brief as `prompt`, `isolation: "worktree"` if it edits code, an explicit `model` |
-| `ask` | not available: a subagent cannot block on the parent. Split the worker at the ship point: it ends with a `READY` report and stops (a `task-worker` never ships). You serialise, and after your GO, shipping is a separate dispatch of `task-shipper`, one at a time, not a `SendMessage` resume of the worker |
+| `spawn(brief)` | `Agent` with the brief as `prompt`, `isolation: "worktree"` if it edits code, and `model: "sonnet"` (`"haiku"` for the deploy worker) on every call |
+| `ask` | not available: a subagent cannot block on the parent. Split the worker at the ship point: it ends with a `READY` report and stops (a `task-worker` never ships). You serialise, and after your GO, shipping is a separate dispatch of the shipper role, one at a time, not a `SendMessage` resume of the worker |
 | `reply` / `send` | `SendMessage` to the agent's id |
 | `wait()` | the harness notifies you when a background agent completes |
 | `release` | implicit when the agent finishes |
@@ -37,7 +37,10 @@ Notes:
 Notes:
 
 - Subagents cannot spawn subagents, so the deploy worker is a separate `Agent` call from the coordinator.
-- Respect the session's concurrency budget (often three subagents at once).
+- **At most three subagents at once, the deploy worker included** (the global rule in `~/.agentrc/AGENTS.md`, "Subagents (usage budget)"). With the deploy worker running, that leaves two task workers; with three task workers the deploy worker waits for a slot. This overrides the default worker count in `SKILL.md` for this adapter, and `agent-capacity.sh` can only lower it further.
+- **`model: "sonnet"` on every `Agent` call** (`"haiku"` for pure lookups such as the deploy worker), never an inherited model, unless the user asked for something else for this run. Never use `subagent_type: "fork"`: forks inherit the parent model and ignore `model`.
+- Every brief tells its worker not to spawn subagents (both templates carry the line); the coordinator does not rely on the harness alone.
+- **`task-worker` and `task-shipper` are roles, not agent definitions this skill ships.** Fill each with a general-purpose `Agent` call and the matching brief: `templates/worker-brief.md` for the task worker (it stops at the `READY` report and never ships) and the ship step of that brief, run as a second dispatch after your GO, for the shipper. A project that defines agents of those names (for example in its own `.claude/agents/`) can use them instead; the protocol does not depend on them.
 
 ## Other orchestrators
 

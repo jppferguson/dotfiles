@@ -36,10 +36,10 @@ Also read the adapter for the orchestrator you are running under. If the user ha
 
 ## Step 1: Set up the run
 
-- **Worker count:** run `~/.agentrc/scripts/agent-capacity.sh` (pass the profile's `--per-worker-gb` if it sets one) and use the smaller of its `workers=` figure and what the user asked for (default 3). Re-run it before every replacement worker; if it has dropped, let the pool shrink instead of replacing. If it reports 0, start nothing: tell the user the machine is short of memory and re-check every few minutes (a background `until` loop on the script, not a sleep).
+- **Worker count:** run `~/.agentrc/scripts/agent-capacity.sh` (pass the profile's `--per-worker-gb` if it sets one) and use the smaller of its `workers=` figure and what the user asked for (default 3; under the Agent-tool adapter the cap of three subagents includes the deploy worker, so two task workers while it runs, see `references/adapters.md`). Re-run it before every replacement worker; if it has dropped, let the pool shrink instead of replacing. If it reports 0, start nothing: tell the user the machine is short of memory and re-check every few minutes (a background `until` loop on the script, not a sleep).
 - **Model mix:** if the profile allows Codex workers, alternate Claude and Codex workers. Each worker's cross-model review then uses the other family, as the pickup skill requires.
 - **Rela baselines:** each task's baseline is its own `Rela snapshot:` line (from refinement, or taken when its worker claims it). Record each in the state file next to the task.
-- **Models:** task workers on the profile's model (often the session default); the deploy worker on a cheap model (it only runs commands and reads status).
+- **Models:** under Orca, task workers on the profile's model and the deploy worker on a cheap one (it only runs commands and reads status). Under the Agent-tool adapter every subagent is `model: "sonnet"` (`"haiku"` for the deploy worker) unless the user said otherwise for this run: never an inherited model.
 - **Scratchpad:** write the filled-in worker brief (`templates/worker-brief.md` + profile), the deploy brief (`templates/deploy-brief.md` + profile), and a state file `queue-state.md` (layout below).
 - Start N task workers.
 
