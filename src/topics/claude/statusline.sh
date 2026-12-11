@@ -109,14 +109,47 @@ iso_to_epoch() {
 }
 
 # ── Extract JSON data ───────────────────────────────────
-model_name=$(echo "$input" | jq -r '.model.display_name // "Claude"')
+# One jq call reads every stdin field. Its output is a line of @sh-quoted
+# assignments, so a cwd with spaces, quotes or $(...) is data, never code.
+# Anything jq cannot read (no jq, malformed JSON) leaves these defaults and the
+# layout still renders, with nothing on stderr.
+model_name="Claude"
+size=200000
+input_tokens=0
+cache_create=0
+cache_read=0
+session_id=""
+cwd=""
+session_start=""
+stdin_five_pct=""
+five_hour_reset_epoch=""
+stdin_seven_pct=""
+seven_day_reset_epoch=""
 
-size=$(echo "$input" | jq -r '.context_window.context_window_size // 200000')
-[ "$size" -eq 0 ] 2>/dev/null && size=200000
+have_jq=true
+command -v jq >/dev/null 2>&1 || have_jq=false
 
-input_tokens=$(echo "$input" | jq -r '.context_window.current_usage.input_tokens // 0')
-cache_create=$(echo "$input" | jq -r '.context_window.current_usage.cache_creation_input_tokens // 0')
-cache_read=$(echo "$input" | jq -r '.context_window.current_usage.cache_read_input_tokens // 0')
+if $have_jq; then
+    parsed=$(printf '%s' "$input" | jq -r '@sh "model_name=\(.model.display_name // "Claude" | tostring)
+        size=\(.context_window.context_window_size // 200000 | tostring)
+        input_tokens=\(.context_window.current_usage.input_tokens // 0 | tostring)
+        cache_create=\(.context_window.current_usage.cache_creation_input_tokens // 0 | tostring)
+        cache_read=\(.context_window.current_usage.cache_read_input_tokens // 0 | tostring)
+        session_id=\(.session_id // "" | tostring)
+        cwd=\(.cwd // "" | tostring)
+        session_start=\(.session.start_time // "" | tostring)
+        stdin_five_pct=\(.rate_limits.five_hour.used_percentage // "" | tostring)
+        five_hour_reset_epoch=\(.rate_limits.five_hour.resets_at // "" | tostring)
+        stdin_seven_pct=\(.rate_limits.seven_day.used_percentage // "" | tostring)
+        seven_day_reset_epoch=\(.rate_limits.seven_day.resets_at // "" | tostring)"' 2>/dev/null)
+    [ -n "$parsed" ] && eval "$parsed"
+fi
+
+case "$size" in ''|*[!0-9]*) size=200000 ;; esac
+[ "$size" -eq 0 ] && size=200000
+case "$input_tokens" in ''|*[!0-9]*) input_tokens=0 ;; esac
+case "$cache_create" in ''|*[!0-9]*) cache_create=0 ;; esac
+case "$cache_read" in ''|*[!0-9]*) cache_read=0 ;; esac
 current=$(( input_tokens + cache_create + cache_read ))
 
 if [ "$size" -gt 0 ]; then
@@ -127,13 +160,12 @@ fi
 
 effort="default"
 settings_path="$HOME/.claude/settings.json"
-if [ -f "$settings_path" ]; then
+if $have_jq && [ -f "$settings_path" ]; then
     effort=$(jq -r '.effortLevel // "default"' "$settings_path" 2>/dev/null)
 fi
 
 # Set by user-prompt-title.sh from the kind Claude hands off with the title.
 # Only the kind is shown: Claude Code already displays the session name.
-session_id=$(echo "$input" | jq -r '.session_id // empty')
 session_kind=""
 kind_file="$HOME/.claude/session-titles/$session_id.kind"
 [ -n "$session_id" ] && [ -f "$kind_file" ] && session_kind=$(cat "$kind_file")
@@ -147,7 +179,6 @@ esac
 
 # ── LINE 1: Kind │ Model │ Context % │ Directory (branch) │ Duration │ Effort ──
 pct_color=$(color_for_pct "$pct_used")
-cwd=$(echo "$input" | jq -r '.cwd // ""')
 [ -z "$cwd" ] || [ "$cwd" = "null" ] && cwd=$(pwd)
 dirname=$(basename "$cwd")
 
@@ -176,7 +207,6 @@ if git -C "$cwd" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 fi
 
 session_duration=""
-session_start=$(echo "$input" | jq -r '.session.start_time // empty')
 if [ -n "$session_start" ] && [ "$session_start" != "null" ]; then
     start_epoch=$(iso_to_epoch "$session_start")
     if [ -n "$start_epoch" ]; then
@@ -229,103 +259,148 @@ case "$effort" in
     low)    line1+="${dim}◔ ${effort}${reset}" ;;
     *)      line1+="${dim}◑ ${effort}${reset}" ;;
 esac
+$have_jq || line1+="${sep}${yellow}jq missing${reset}"
+
 
 # ── Rate limits from stdin (primary) ───────────────────
 has_stdin_rates=false
 five_hour_pct=""
-five_hour_reset_epoch=""
 seven_day_pct=""
-seven_day_reset_epoch=""
 
-stdin_five_pct=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty')
 if [ -n "$stdin_five_pct" ]; then
     has_stdin_rates=true
-    five_hour_pct=$(printf "%.0f" "$stdin_five_pct")
-    five_hour_reset_epoch=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // empty')
-    seven_day_pct=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty' | awk '{printf "%.0f", $1}')
-    seven_day_reset_epoch=$(echo "$input" | jq -r '.rate_limits.seven_day.resets_at // empty')
+    five_hour_pct=$(printf "%.0f" "$stdin_five_pct" 2>/dev/null)
+    [ -n "$stdin_seven_pct" ] && seven_day_pct=$(printf "%.0f" "$stdin_seven_pct" 2>/dev/null)
 fi
 
 # ── Fallback: API call (cached) ────────────────────────
-cache_file="${CLAUDE_STATUSLINE_USAGE_CACHE:-/tmp/claude/statusline-usage-cache.json}"
+# The default cache is per user, never shared in /tmp. A failed refresh leaves
+# the last good data alone and drops a marker, so the next renders within
+# cache_max_age skip the API (a timed-out call costs seconds on every render).
+if [ -n "$CLAUDE_STATUSLINE_USAGE_CACHE" ]; then
+    cache_file="$CLAUDE_STATUSLINE_USAGE_CACHE"
+    cache_dir_is_default=false
+else
+    cache_file="${XDG_CACHE_HOME:-$HOME/.cache}/claude/statusline-usage-cache.json"
+    cache_dir_is_default=true
+fi
+fail_marker="${cache_file}.failed"
 cache_max_age=60
-mkdir -p "$(dirname "$cache_file")"
+
+# Seconds since a file was last modified; prints nothing when it cannot be read.
+file_age() {
+    local mtime
+    mtime=$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null)
+    [ -n "$mtime" ] && printf "%s" $(( $(date +%s) - mtime ))
+}
+
+prepare_cache_dir() {
+    local dir="${cache_file%/*}"
+    [ "$dir" = "$cache_file" ] && return 0
+    (umask 077; mkdir -p "$dir" 2>/dev/null)
+    $cache_dir_is_default && chmod 700 "$dir" 2>/dev/null
+    return 0
+}
+
+# Reads usage_data (one jq call) into uf_* variables; fails when it is not a JSON object.
+parse_usage_data() {
+    local fields
+    uf_five_pct=0 uf_five_reset="" uf_seven_pct=0 uf_seven_reset=""
+    uf_extra_enabled=false uf_extra_pct=0 uf_extra_used=0 uf_extra_limit=0
+    fields=$(printf '%s' "$usage_data" | jq -r 'select(type == "object") | @sh "uf_five_pct=\(.five_hour.utilization // 0)
+        uf_five_reset=\(.five_hour.resets_at // "")
+        uf_seven_pct=\(.seven_day.utilization // 0)
+        uf_seven_reset=\(.seven_day.resets_at // "")
+        uf_extra_enabled=\(.extra_usage.is_enabled // false)
+        uf_extra_pct=\(.extra_usage.utilization // 0)
+        uf_extra_used=\(.extra_usage.used_credits // 0)
+        uf_extra_limit=\(.extra_usage.monthly_limit // 0)"' 2>/dev/null) || return 1
+    [ -n "$fields" ] || return 1
+    eval "$fields"
+}
 
 usage_data=""
 extra_enabled="false"
 
-if ! $has_stdin_rates; then
-    needs_refresh=true
+if $have_jq; then
+    if ! $has_stdin_rates; then
+        needs_refresh=true
 
-    if [ -f "$cache_file" ]; then
-        cache_mtime=$(stat -c %Y "$cache_file" 2>/dev/null || stat -f %m "$cache_file" 2>/dev/null)
-        now=$(date +%s)
-        cache_age=$(( now - cache_mtime ))
-        if [ "$cache_age" -lt "$cache_max_age" ]; then
-            needs_refresh=false
-            usage_data=$(cat "$cache_file" 2>/dev/null)
-        fi
-    fi
-
-    if $needs_refresh; then
-        token=""
-        if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
-            token="$CLAUDE_CODE_OAUTH_TOKEN"
-        elif command -v security >/dev/null 2>&1; then
-            blob=$(security find-generic-password -s "Claude Code-credentials" -w 2>/dev/null)
-            if [ -n "$blob" ]; then
-                token=$(echo "$blob" | jq -r '.claudeAiOauth.accessToken // empty' 2>/dev/null)
+        if [ -f "$cache_file" ]; then
+            cache_age=$(file_age "$cache_file")
+            if [ -n "$cache_age" ] && [ "$cache_age" -lt "$cache_max_age" ]; then
+                needs_refresh=false
+                usage_data=$(cat "$cache_file" 2>/dev/null)
             fi
         fi
-        if [ -z "$token" ] || [ "$token" = "null" ]; then
-            creds_file="${HOME}/.claude/.credentials.json"
-            if [ -f "$creds_file" ]; then
-                token=$(jq -r '.claudeAiOauth.accessToken // empty' "$creds_file" 2>/dev/null)
-            fi
+
+        if $needs_refresh && [ -f "$fail_marker" ]; then
+            fail_age=$(file_age "$fail_marker")
+            [ -n "$fail_age" ] && [ "$fail_age" -lt "$cache_max_age" ] && needs_refresh=false
         fi
-        if [ -z "$token" ] || [ "$token" = "null" ]; then
-            if command -v secret-tool >/dev/null 2>&1; then
-                blob=$(timeout 2 secret-tool lookup service "Claude Code-credentials" 2>/dev/null)
+
+        if $needs_refresh; then
+            token=""
+            if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+                token="$CLAUDE_CODE_OAUTH_TOKEN"
+            elif command -v security >/dev/null 2>&1; then
+                blob=$(security find-generic-password -s "Claude Code-credentials" -w 2>/dev/null)
                 if [ -n "$blob" ]; then
                     token=$(echo "$blob" | jq -r '.claudeAiOauth.accessToken // empty' 2>/dev/null)
                 fi
             fi
-        fi
+            if [ -z "$token" ] || [ "$token" = "null" ]; then
+                creds_file="${HOME}/.claude/.credentials.json"
+                if [ -f "$creds_file" ]; then
+                    token=$(jq -r '.claudeAiOauth.accessToken // empty' "$creds_file" 2>/dev/null)
+                fi
+            fi
+            if [ -z "$token" ] || [ "$token" = "null" ]; then
+                if command -v secret-tool >/dev/null 2>&1; then
+                    blob=$(timeout 2 secret-tool lookup service "Claude Code-credentials" 2>/dev/null)
+                    if [ -n "$blob" ]; then
+                        token=$(echo "$blob" | jq -r '.claudeAiOauth.accessToken // empty' 2>/dev/null)
+                    fi
+                fi
+            fi
 
-        if [ -n "$token" ] && [ "$token" != "null" ]; then
-            # The token goes in as a header file on stdin so it never appears in the process list.
-            response=$(printf 'Authorization: Bearer %s\n' "$token" | curl -s --max-time 5 \
-                -H @- \
-                -H "Accept: application/json" \
-                -H "Content-Type: application/json" \
-                -H "anthropic-beta: oauth-2025-04-20" \
-                -H "User-Agent: claude-code/2.1.34" \
-                "https://api.anthropic.com/api/oauth/usage" 2>/dev/null)
-            if [ -n "$response" ] && echo "$response" | jq -e '.five_hour' >/dev/null 2>&1; then
-                usage_data="$response"
-                echo "$response" > "$cache_file"
+            if [ -n "$token" ] && [ "$token" != "null" ]; then
+                # The token goes in as a header file on stdin so it never appears in the process list.
+                response=$(printf 'Authorization: Bearer %s\n' "$token" | curl -s --max-time 5 \
+                    -H @- \
+                    -H "Accept: application/json" \
+                    -H "Content-Type: application/json" \
+                    -H "anthropic-beta: oauth-2025-04-20" \
+                    -H "User-Agent: claude-code/2.1.34" \
+                    "https://api.anthropic.com/api/oauth/usage" 2>/dev/null)
+                prepare_cache_dir
+                if [ -n "$response" ] && echo "$response" | jq -e '.five_hour' >/dev/null 2>&1; then
+                    usage_data="$response"
+                    (umask 077; echo "$response" > "$cache_file") && chmod 600 "$cache_file" 2>/dev/null
+                    rm -f "$fail_marker"
+                else
+                    (umask 077; : > "$fail_marker") 2>/dev/null
+                fi
+            fi
+            if [ -z "$usage_data" ] && [ -f "$cache_file" ]; then
+                usage_data=$(cat "$cache_file" 2>/dev/null)
             fi
         fi
+
         if [ -z "$usage_data" ] && [ -f "$cache_file" ]; then
             usage_data=$(cat "$cache_file" 2>/dev/null)
         fi
-    fi
-
-    if [ -n "$usage_data" ] && echo "$usage_data" | jq -e . >/dev/null 2>&1; then
-        five_hour_pct=$(echo "$usage_data" | jq -r '.five_hour.utilization // 0' | awk '{printf "%.0f", $1}')
-        five_hour_reset_iso=$(echo "$usage_data" | jq -r '.five_hour.resets_at // empty')
-        five_hour_reset_epoch=$(iso_to_epoch "$five_hour_reset_iso")
-        seven_day_pct=$(echo "$usage_data" | jq -r '.seven_day.utilization // 0' | awk '{printf "%.0f", $1}')
-        seven_day_reset_iso=$(echo "$usage_data" | jq -r '.seven_day.resets_at // empty')
-        seven_day_reset_epoch=$(iso_to_epoch "$seven_day_reset_iso")
-
-        extra_enabled=$(echo "$usage_data" | jq -r '.extra_usage.is_enabled // false')
-    fi
-else
-    if [ -f "$cache_file" ]; then
+    elif [ -f "$cache_file" ]; then
         usage_data=$(cat "$cache_file" 2>/dev/null)
-        if [ -n "$usage_data" ] && echo "$usage_data" | jq -e . >/dev/null 2>&1; then
-            extra_enabled=$(echo "$usage_data" | jq -r '.extra_usage.is_enabled // false')
+    fi
+
+    if [ -n "$usage_data" ] && parse_usage_data; then
+        extra_enabled="$uf_extra_enabled"
+        if ! $has_stdin_rates; then
+            five_hour_pct=$(printf "%.0f" "$uf_five_pct" 2>/dev/null)
+            five_hour_reset_epoch=$(iso_to_epoch "$uf_five_reset")
+            seven_day_pct=$(printf "%.0f" "$uf_seven_pct" 2>/dev/null)
+            seven_day_reset_epoch=$(iso_to_epoch "$uf_seven_reset")
         fi
     fi
 fi
@@ -357,9 +432,8 @@ fi
 
 extra_line=""
 if [ "$extra_enabled" = "true" ] && [ -n "$usage_data" ]; then
-    extra_pct=$(echo "$usage_data" | jq -r '.extra_usage.utilization // 0' | awk '{printf "%.0f", $1}')
-    extra_used=$(echo "$usage_data" | jq -r '.extra_usage.used_credits // 0' | awk '{printf "%.2f", $1/100}')
-    extra_limit=$(echo "$usage_data" | jq -r '.extra_usage.monthly_limit // 0' | awk '{printf "%.2f", $1/100}')
+    extra_pct=$(printf "%.0f" "$uf_extra_pct" 2>/dev/null)
+    read -r extra_used extra_limit < <(awk -v used="$uf_extra_used" -v limit="$uf_extra_limit" 'BEGIN { printf "%.2f %.2f", used / 100, limit / 100 }')
     extra_bar=$(build_bar "$extra_pct" "$bar_width")
     extra_pct_color=$(color_for_pct "$extra_pct")
 
