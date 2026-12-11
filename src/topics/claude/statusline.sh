@@ -247,9 +247,9 @@ if [ -n "$stdin_five_pct" ]; then
 fi
 
 # ── Fallback: API call (cached) ────────────────────────
-cache_file="/tmp/claude/statusline-usage-cache.json"
+cache_file="${CLAUDE_STATUSLINE_USAGE_CACHE:-/tmp/claude/statusline-usage-cache.json}"
 cache_max_age=60
-mkdir -p /tmp/claude
+mkdir -p "$(dirname "$cache_file")"
 
 usage_data=""
 extra_enabled="false"
@@ -293,10 +293,11 @@ if ! $has_stdin_rates; then
         fi
 
         if [ -n "$token" ] && [ "$token" != "null" ]; then
-            response=$(curl -s --max-time 5 \
+            # The token goes in as a header file on stdin so it never appears in the process list.
+            response=$(printf 'Authorization: Bearer %s\n' "$token" | curl -s --max-time 5 \
+                -H @- \
                 -H "Accept: application/json" \
                 -H "Content-Type: application/json" \
-                -H "Authorization: Bearer $token" \
                 -H "anthropic-beta: oauth-2025-04-20" \
                 -H "User-Agent: claude-code/2.1.34" \
                 "https://api.anthropic.com/api/oauth/usage" 2>/dev/null)

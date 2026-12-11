@@ -353,3 +353,25 @@ refute_contains () {
   run bash "$TOPIC/update.sh" status
   assert_contains "ok      $HOME/.claude/settings.json"
 }
+
+@test "statusline: the usage API token is read from stdin and never appears in curl's arguments" {
+  mkdir -p "$BATS_TEST_TMPDIR/stubbin"
+  cat > "$BATS_TEST_TMPDIR/stubbin/curl" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$@" > "$CURL_ARGS_FILE"
+cat > "$CURL_STDIN_FILE"
+echo '{"five_hour":{"utilization":12,"resets_at":"2026-12-11T10:00:00Z"},"seven_day":{"utilization":3,"resets_at":"2026-12-15T10:00:00Z"},"extra_usage":{"is_enabled":false}}'
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/stubbin/curl"
+  export CURL_ARGS_FILE="$BATS_TEST_TMPDIR/curl-args" CURL_STDIN_FILE="$BATS_TEST_TMPDIR/curl-stdin"
+  export CLAUDE_STATUSLINE_USAGE_CACHE="$BATS_TEST_TMPDIR/usage-cache.json"
+  export CLAUDE_CODE_OAUTH_TOKEN="fake-token-for-test"
+
+  run env PATH="$BATS_TEST_TMPDIR/stubbin:$PATH" bash "$REPO/src/topics/claude/statusline.sh" <<< '{"model":{"display_name":"Test"},"cwd":"/tmp"}'
+  [ "$status" -eq 0 ]
+  [ -f "$CURL_ARGS_FILE" ]
+  run grep -q "fake-token-for-test" "$CURL_ARGS_FILE"
+  [ "$status" -eq 1 ]
+  grep -qx -- "@-" "$CURL_ARGS_FILE"
+  grep -qx "Authorization: Bearer fake-token-for-test" "$CURL_STDIN_FILE"
+}
