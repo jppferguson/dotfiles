@@ -464,3 +464,258 @@ EOF
   [ ! -e "$HOME/.claude/backups/2026-09-01-120000" ]
   [ -d "$HOME/.claude/backups/2026-09-07-120000" ]
 }
+
+# ── statusline.sh ───────────────────────────────────────
+# Every external dependency of the host stats is stubbed, so output is
+# deterministic and no live token, keychain or network is touched. HOME and the
+# usage cache are private to each test.
+
+statusline_setup() {
+  STUBBIN="$BATS_TEST_TMPDIR/stubbin"
+  FIXTURES="$REPO/test/fixtures/claude-statusline"
+  mkdir -p "$STUBBIN" "$HOME/.claude"
+  rm -f "$HOME/.claude/settings.json"
+  cat > "$STUBBIN/sysctl" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  "-n hw.memsize") echo 17179869184 ;;
+  "-n vm.swapusage") echo "total = 2048.00M  used = 512.25M  free = 1535.75M  (encrypted)" ;;
+  "-n vm.loadavg") echo "{ 1.50 2.25 3.75 }" ;;
+esac
+EOF
+  cat > "$STUBBIN/vm_stat" <<'EOF'
+#!/usr/bin/env bash
+cat <<'X'
+Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Anonymous pages:                          400000.
+Pages purgeable:                           10000.
+Pages wired down:                         200000.
+Pages occupied by compressor:             100000.
+X
+EOF
+  cat > "$STUBBIN/df" <<'EOF'
+#!/usr/bin/env bash
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/x 971350180 400000000 500000000 45%% /\n'
+EOF
+  cat > "$STUBBIN/date" <<'EOF'
+#!/usr/bin/env bash
+if [ "$1" = "+%s" ]; then echo 1765000000; else exec /bin/date "$@"; fi
+EOF
+  printf '#!/usr/bin/env bash\necho tester\n' > "$STUBBIN/whoami"
+  printf '#!/usr/bin/env bash\necho testhost\n' > "$STUBBIN/hostname"
+  printf '#!/usr/bin/env bash\necho claude\n' > "$STUBBIN/ps"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$STUBBIN/security"
+  chmod +x "$STUBBIN"/*
+  REAL_JQ="$(command -v jq)"
+  export TZ=UTC
+  export CLAUDE_STATUSLINE_USAGE_CACHE="$BATS_TEST_TMPDIR/usage-cache.json"
+  unset CLAUDE_CODE_OAUTH_TOKEN XDG_CACHE_HOME
+  cd "$BATS_TEST_TMPDIR"
+}
+
+# render <payload>: pipes it through statusline.sh with the stubs first on PATH.
+render() {
+  printf '%s' "$1" | PATH="$STUBBIN:$PATH" bash "$REPO/src/topics/claude/statusline.sh"
+}
+
+file_mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
+
+statusline_full_payload='{"model":{"display_name":"Opus 5.5"},"context_window":{"context_window_size":1000000,"current_usage":{"input_tokens":1200,"cache_creation_input_tokens":3400,"cache_read_input_tokens":56000}},"cwd":"/tmp","session_id":"abc","session":{"start_time":"2025-12-06T00:00:00Z"},"rate_limits":{"five_hour":{"used_percentage":37.5,"resets_at":1765020000},"seven_day":{"used_percentage":62,"resets_at":1765400000}}}'
+statusline_partial_payload='{"model":{"display_name":"Sonnet"},"cwd":"/tmp"}'
+statusline_usage_json='{"five_hour":{"utilization":12.4,"resets_at":"2025-12-11T10:00:00Z"},"seven_day":{"utilization":45.6,"resets_at":"2025-12-15T10:00:00Z"},"extra_usage":{"is_enabled":false}}'
+
+# A curl that logs each call and either fails (timeout) or serves the usage JSON.
+stub_curl() {
+  CURL_CALLS="$BATS_TEST_TMPDIR/curl-calls"
+  export CURL_CALLS CURL_MODE="$1" STATUSLINE_USAGE_JSON="$statusline_usage_json"
+  : > "$CURL_CALLS"
+  cat > "$STUBBIN/curl" <<'EOF'
+#!/usr/bin/env bash
+cat > /dev/null
+echo call >> "$CURL_CALLS"
+[ "$CURL_MODE" = ok ] || exit 28
+echo "$STATUSLINE_USAGE_JSON"
+EOF
+  chmod +x "$STUBBIN/curl"
+  export CLAUDE_CODE_OAUTH_TOKEN="fake-token-for-test"
+}
+
+curl_calls() { wc -l < "$CURL_CALLS" | tr -d ' '; }
+
+@test "statusline: one render of a full payload calls jq exactly once" {
+  statusline_setup
+  JQ_CALLS="$BATS_TEST_TMPDIR/jq-calls"
+  export JQ_CALLS REAL_JQ
+  : > "$JQ_CALLS"
+  cat > "$STUBBIN/jq" <<'EOF'
+#!/usr/bin/env bash
+echo call >> "$JQ_CALLS"
+exec "$REAL_JQ" "$@"
+EOF
+  chmod +x "$STUBBIN/jq"
+  run render "$statusline_full_payload"
+  [ "$status" -eq 0 ]
+  [ "$(wc -l < "$JQ_CALLS" | tr -d ' ')" -eq 1 ]
+}
+
+@test "statusline: a full payload renders exactly as before the single-parse change" {
+  statusline_setup
+  run render "$statusline_full_payload"
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(cat "$FIXTURES/full.out")" ]
+}
+
+@test "statusline: a payload with missing optional fields renders exactly as before" {
+  statusline_setup
+  run render "$statusline_partial_payload"
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(cat "$FIXTURES/partial.out")" ]
+}
+
+@test "statusline: a missing optional field with a fresh usage cache renders exactly as before" {
+  statusline_setup
+  cp "$FIXTURES/usage-cache.json" "$CLAUDE_STATUSLINE_USAGE_CACHE"
+  run render "$statusline_partial_payload"
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(cat "$FIXTURES/partial-with-usage-cache.out")" ]
+}
+
+@test "statusline: the session kind from the title hook still shows on line 1" {
+  statusline_setup
+  mkdir -p "$HOME/.claude/session-titles"
+  printf 'bug' > "$HOME/.claude/session-titles/abc.kind"
+  run render "$statusline_full_payload"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"bug"* ]]
+}
+
+@test "statusline: a cwd with spaces, quotes and command substitution renders literally and runs nothing" {
+  statusline_setup
+  local pwned="$BATS_TEST_TMPDIR/pwned"
+  local cwd="/nonexistent/a b \"q\" '\$(touch $pwned)' \$(touch $pwned)"
+  local payload
+  payload="$(jq -nc --arg cwd "$cwd" '{model: {display_name: "Test"}, cwd: $cwd}')"
+  run render "$payload"
+  [ "$status" -eq 0 ]
+  [ ! -e "$pwned" ]
+  [[ "$output" == *"\$(touch $pwned)"* ]]
+  [[ "$output" == *"a b \"q\""* ]]
+}
+
+@test "statusline: after a failed refresh no curl is made for 60s, then one is made again" {
+  statusline_setup
+  stub_curl fail
+  run render "$statusline_partial_payload"
+  [ "$status" -eq 0 ]
+  [ "$(curl_calls)" -eq 1 ]
+  [ -f "$CLAUDE_STATUSLINE_USAGE_CACHE.failed" ]
+  run render "$statusline_partial_payload"
+  [ "$status" -eq 0 ]
+  [ "$(curl_calls)" -eq 1 ]
+  touch -t 202001010000 "$CLAUDE_STATUSLINE_USAGE_CACHE.failed"
+  run render "$statusline_partial_payload"
+  [ "$status" -eq 0 ]
+  [ "$(curl_calls)" -eq 2 ]
+}
+
+@test "statusline: a successful refresh clears the failure marker" {
+  statusline_setup
+  stub_curl ok
+  : > "$CLAUDE_STATUSLINE_USAGE_CACHE.failed"
+  touch -t 202001010000 "$CLAUDE_STATUSLINE_USAGE_CACHE.failed"
+  run render "$statusline_partial_payload"
+  [ "$status" -eq 0 ]
+  [ "$(curl_calls)" -eq 1 ]
+  [ ! -e "$CLAUDE_STATUSLINE_USAGE_CACHE.failed" ]
+  [[ "$output" == *"current"* ]]
+}
+
+@test "statusline: a failed refresh leaves the cached usage data intact and still shows it" {
+  statusline_setup
+  stub_curl fail
+  printf '%s\n' "$statusline_usage_json" > "$CLAUDE_STATUSLINE_USAGE_CACHE"
+  touch -t 202001010000 "$CLAUDE_STATUSLINE_USAGE_CACHE"
+  cp "$CLAUDE_STATUSLINE_USAGE_CACHE" "$BATS_TEST_TMPDIR/cache-before"
+  run render "$statusline_partial_payload"
+  [ "$status" -eq 0 ]
+  [ "$(curl_calls)" -eq 1 ]
+  cmp "$CLAUDE_STATUSLINE_USAGE_CACHE" "$BATS_TEST_TMPDIR/cache-before"
+  [[ "$output" == *"current"* ]]
+  [[ "$output" == *" 12%"* ]]
+  [[ "$output" == *"weekly"* ]]
+  run render "$statusline_partial_payload"
+  [ "$(curl_calls)" -eq 1 ]
+  cmp "$CLAUDE_STATUSLINE_USAGE_CACHE" "$BATS_TEST_TMPDIR/cache-before"
+  [[ "$output" == *" 46%"* ]]
+}
+
+@test "statusline: malformed JSON exits 0 with an empty stderr and a readable status line" {
+  statusline_setup
+  run bash -c 'printf "%s" "{not json" | PATH="$1:$PATH" bash "$2" > "$3/out" 2> "$3/err"' _ "$STUBBIN" "$REPO/src/topics/claude/statusline.sh" "$BATS_TEST_TMPDIR"
+  [ "$status" -eq 0 ]
+  [ ! -s "$BATS_TEST_TMPDIR/err" ]
+  grep -q "Claude" "$BATS_TEST_TMPDIR/out"
+  grep -q "0%" "$BATS_TEST_TMPDIR/out"
+}
+
+@test "statusline: a missing jq exits 0 with an empty stderr and a jq-missing hint" {
+  statusline_setup
+  local sysbin="$BATS_TEST_TMPDIR/sysbin" tool
+  mkdir -p "$sysbin"
+  for tool in bash cat sed awk basename tr git env; do
+    ln -s "$(command -v "$tool")" "$sysbin/$tool"
+  done
+  run bash -c 'printf "%s" "$4" | PATH="$1:$2" /bin/bash "$3" > "$5/out" 2> "$5/err"' _ "$STUBBIN" "$sysbin" "$REPO/src/topics/claude/statusline.sh" "$statusline_full_payload" "$BATS_TEST_TMPDIR"
+  [ "$status" -eq 0 ]
+  [ ! -s "$BATS_TEST_TMPDIR/err" ]
+  grep -q "jq missing" "$BATS_TEST_TMPDIR/out"
+  grep -q "Claude" "$BATS_TEST_TMPDIR/out"
+}
+
+@test "statusline: empty stdin still prints Claude" {
+  statusline_setup
+  run render ""
+  [ "$status" -eq 0 ]
+  [ "$output" = "Claude" ]
+}
+
+@test "statusline: the default cache is per user under XDG_CACHE_HOME, mode 0700 for the directory and 0600 for files" {
+  statusline_setup
+  unset CLAUDE_STATUSLINE_USAGE_CACHE
+  stub_curl ok
+  export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/xdg"
+  mkdir -p "$XDG_CACHE_HOME/claude"
+  chmod 755 "$XDG_CACHE_HOME/claude"
+  local old_cache=/tmp/claude/statusline-usage-cache.json old_before=""
+  [ -e "$old_cache" ] && old_before="$(stat -c %Y "$old_cache" 2>/dev/null || stat -f %m "$old_cache")"
+  run render "$statusline_partial_payload"
+  [ "$status" -eq 0 ]
+  [ "$(file_mode "$XDG_CACHE_HOME/claude")" = 700 ]
+  [ "$(file_mode "$XDG_CACHE_HOME/claude/statusline-usage-cache.json")" = 600 ]
+  if [ -n "$old_before" ]; then
+    [ "$(stat -c %Y "$old_cache" 2>/dev/null || stat -f %m "$old_cache")" = "$old_before" ]
+  else
+    [ ! -e "$old_cache" ]
+  fi
+}
+
+@test "statusline: without XDG_CACHE_HOME the cache lives under HOME/.cache/claude, files stay 0600 after a failure marker" {
+  statusline_setup
+  unset CLAUDE_STATUSLINE_USAGE_CACHE
+  stub_curl fail
+  run render "$statusline_partial_payload"
+  [ "$status" -eq 0 ]
+  [ "$(file_mode "$HOME/.cache/claude")" = 700 ]
+  [ "$(file_mode "$HOME/.cache/claude/statusline-usage-cache.json.failed")" = 600 ]
+}
+
+@test "statusline: CLAUDE_STATUSLINE_USAGE_CACHE still overrides the cache path" {
+  statusline_setup
+  stub_curl ok
+  export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/xdg"
+  export CLAUDE_STATUSLINE_USAGE_CACHE="$BATS_TEST_TMPDIR/elsewhere/usage.json"
+  run render "$statusline_partial_payload"
+  [ "$status" -eq 0 ]
+  [ -f "$BATS_TEST_TMPDIR/elsewhere/usage.json" ]
+  [ ! -e "$XDG_CACHE_HOME" ]
+}
