@@ -33,7 +33,9 @@ the next time one is done.
    `[tools]` then `"npm:pm2" = "7.0.4"`. Keep it at the version of the running pm2 God
    daemon and the repo's pm2 devDependency, and bump all three together, or
    `pm2 jlist` prints a version banner that breaks every JSON consumer. Create it
-   before `dot install mise` there; no other machine needs pm2.
+   before pulling or merging this change on the mini (the live mise config is a symlink
+   into the checkout, so the pin leaves the shared file the moment main moves) and
+   before `dot install mise`; no other machine needs pm2.
 5. `dot install homebrew`: applies the Brewfile (and `Brewfile.local`), which
    installs the tools every later step uses (`gh`, `mise`, `atuin`,
    `macos-defaults`, 1Password, Alfred, OrbStack and the rest). It is slow.
