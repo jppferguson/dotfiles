@@ -25,7 +25,11 @@ setup() {
 
 @test "zshrc: an interactive shell starts with exit 0 and no output on stderr" {
   # run merges stderr into $output, and a clean start prints nothing on stdout
-  run env -i HOME="$HOME" TERM=xterm PATH="$BATS_TEST_TMPDIR/stubs:/usr/bin:/bin:/usr/sbin:/sbin" \
+  # skip_global_compinit stops Debian's /etc/zsh/zshrc running a bare compinit
+  # before the repo's zshrc: on a host whose completion directories are group
+  # or world writable (the hosted Ubuntu runner) compaudit makes that call
+  # prompt and abort. The repo's own zshrc then runs its `compinit -i` fallback
+  run env -i HOME="$HOME" TERM=xterm skip_global_compinit=1 PATH="$BATS_TEST_TMPDIR/stubs:/usr/bin:/bin:/usr/sbin:/sbin" \
     zsh -i -c exit < /dev/null
   [ "$status" -eq 0 ]
   [ -z "$output" ] || { echo "$output" >&3; false; }

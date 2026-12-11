@@ -63,6 +63,10 @@ docker run --rm --platform linux/amd64 \
     echo "$(awk -v f=yq_linux_amd64.tar.gz -v c="$column" "\$1 == f { print \$c }" checksums)  yq_linux_amd64.tar.gz" | sha256sum -c - > /dev/null
     tar -xzf yq_linux_amd64.tar.gz ./yq_linux_amd64
     install yq_linux_amd64 /usr/local/bin/yq
+    # The hosted runner has group/world writable zsh completion directories,
+    # which makes a bare compinit prompt and abort; reproduce that here
+    mkdir -p /usr/local/share/zsh/site-functions
+    chmod 0777 /usr/local/share/zsh/site-functions
     useradd -m runner
     cp -R /src /home/runner/dotfiles
     chown -R runner /home/runner/dotfiles
