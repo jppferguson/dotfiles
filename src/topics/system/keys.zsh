@@ -5,7 +5,7 @@ pubkey() {
   local key_file=~/.ssh/id_ed25519.pub
   [[ -r $key_file ]] || key_file=~/.ssh/id_rsa.pub
   if [[ ! -r $key_file ]]; then
-    print -u2 -r -- "pubkey: no public key found in ~/.ssh"
+    print -u2 -r -- "pubkey: public key not found (looked for ~/.ssh/id_ed25519.pub and ~/.ssh/id_rsa.pub)"
     return 1
   fi
   if ! pbcopy < $key_file; then
