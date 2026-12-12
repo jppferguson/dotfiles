@@ -107,7 +107,7 @@ check_markdown () {
 }
 
 check_test () {
-  bats test/*.bats
+  bash src/script/test
 }
 
 checks=("$@")

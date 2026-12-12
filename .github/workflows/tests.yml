@@ -68,10 +68,11 @@ jobs:
       - name: Install zsh and luacheck (Ubuntu)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y zsh lua-check
-      # zsh ships with macOS
-      - name: Install luacheck (macOS)
+      # zsh ships with macOS. src/script/test runs bats under Homebrew's bash,
+      # since bash 3.2 lets a false mid-test [[ ]] pass
+      - name: Install luacheck and bash (macOS)
         if: runner.os == 'macOS'
-        run: brew install luacheck
+        run: brew install luacheck bash
       # bats, gitleaks, actionlint and yq at the versions pinned in mise.toml.
       # The git hook tests run the real gitleaks (8.19+ is needed for
       # `gitleaks git`); the validate tests run actionlint, luacheck and yq

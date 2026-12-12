@@ -17,5 +17,37 @@ fi
 
 cd "$repo_root" || exit 1
 
-# run the test suite
-bats test/*.bats
+# bats runs each test body under the bash it starts with. Under bash 3.2 (the
+# macOS /bin/bash) a false [[ ]] that is not a test's last command does not fail
+# the test; under bash 4+ (CI's Ubuntu bash 5) it does, so a test could pass
+# here and fail in CI. So on bash 3.2, run a copy of bats whose own scripts
+# start with Homebrew's bash. The Brewfile keeps that bash unlinked, and it is
+# not pinned in mise.toml, whose tools go first on PATH (mise's conda:bash would
+# also add a global bash shim): the scripts under test still find the system
+# bash on PATH, as on the macOS CI runner.
+bats_bash=$BASH
+if [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
+  bats_bash="${HOMEBREW_PREFIX:-$(brew --prefix 2> /dev/null)}/opt/bash/bin/bash"
+  if [ ! -x "$bats_bash" ]; then
+    echo "test: bats needs bash 4 or newer, but bash is $BASH_VERSION and there is no Homebrew bash at $bats_bash." >&2
+    echo "test: install it with \`brew install bash && brew unlink bash\` (the Brewfile has it as link: false)." >&2
+    exit 1
+  fi
+fi
+echo "test: running bats under bash $("$bats_bash" -c 'echo "$BASH_VERSION"')"
+
+if [ "$bats_bash" = "$BASH" ]; then
+  bats test/*.bats
+  exit
+fi
+
+bats_root=$(cd "$(dirname "$(command -v bats)")/.." && pwd -P)
+bats_copy=$(mktemp -d)
+trap 'rm -rf "$bats_copy"' EXIT
+cp -R "$bats_root/bin" "$bats_root/libexec" "$bats_root/lib" "$bats_copy/"
+for script in "$bats_copy"/bin/bats "$bats_copy"/libexec/bats-core/*; do
+  { printf '#!%s\n' "$bats_bash"; tail -n +2 "$script"; } > "$script.new"
+  chmod +x "$script.new"
+  mv "$script.new" "$script"
+done
+"$bats_copy/bin/bats" test/*.bats

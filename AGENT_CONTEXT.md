@@ -63,7 +63,7 @@ dot cd
 
 # Run tests
 dot test
-# or directly:
+# or directly (bats under bash 3.2 lets a false mid-test [[ ]] pass; dot test avoids that):
 bats test/*.bats
 
 # Apply symlinks (after adding new *.symlink files)

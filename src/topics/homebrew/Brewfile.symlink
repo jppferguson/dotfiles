@@ -12,6 +12,9 @@ brew 'duti'
 brew 'gitleaks'
 brew 'jq'
 brew 'luacheck'
+# bash 5 for src/script/test to run bats under. Unlinked, so the system
+# /bin/bash 3.2 stays the bash on PATH for the scripts the tests exercise
+brew 'bash', link: false
 brew 'topgrade'
 
 # Shell history synced across machines (config in the atuin topic)

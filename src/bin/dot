@@ -141,7 +141,7 @@ sub_test () {
     shift
     "$DOTFILES"/src/script/test-linux "$@"
   else
-    bats "$DOTFILES"/test/*.bats
+    "$DOTFILES"/src/script/test
   fi
 }
 
