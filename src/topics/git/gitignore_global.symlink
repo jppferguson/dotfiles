@@ -47,6 +47,8 @@ composer.phar
 
 # mise
 .tool-versions
+mise.local.toml
+.mise.local.toml
 
 # AI
 CLAUDE.local.md
