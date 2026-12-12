@@ -1,0 +1,16 @@
+#!/usr/bin/env bats
+#
+# Covers what topgrade.toml wires into dot update beyond topgrade's own steps.
+
+REPO="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+CONFIG="$REPO/src/topics/topgrade/.config/topgrade.toml.symlink"
+
+@test "topgrade.toml runs prezto update.sh, which also updates the submodules" {
+  grep -q 'src/topics/prezto/update.sh' "$CONFIG"
+  grep -q 'git submodule update' "$REPO/src/topics/prezto/update.sh"
+}
+
+@test "topgrade.toml pulls the zsh-z clone that the z topic installs" {
+  grep -q '"~/.zprezto-contrib/zsh-z"' "$CONFIG"
+  grep -q '.zprezto-contrib/zsh-z' "$REPO/src/topics/z/install.sh"
+}

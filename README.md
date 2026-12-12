@@ -51,7 +51,7 @@ You can find this script in `src/bin/`. Run `dot help` to see all available comm
 - **`dot test`** - Run tests
 - **`dot test --linux [file]`** - Run tests in an Ubuntu container set up like CI (needs Docker), to catch GNU/Linux differences before pushing. CI (`.github/workflows/tests.yml`) runs lint and tests on both Ubuntu and macOS, the macOS leg with the system `/bin/bash` 3.2 first on `PATH`, on every push, weekly (Mondays) and on demand
 - **`dot unlink [--restore]`** - Remove the `$HOME` symlinks into the dotfiles; `--restore` copies back the newest `~/.dotfiles_backup` file for each
-- **`dot update`** - Update all packages via topgrade
+- **`dot update`** - Update all packages via topgrade; git repos that only belong on one machine go under `[git] repos` in an untracked `~/.config/topgrade.d/local.toml`, which topgrade adds to the shared list
 - **`dot upgrade`** - Alias for `dot update`
 - **`dot validate`** - Run every check: gitleaks over the full history, shellcheck, zsh syntax, markdownlint, actionlint over the GitHub workflows (`actions`), luacheck over the tracked Hammerspoon Lua (`lua`), a parse of every tracked YAML and TOML file (`config`) and tests. A check whose tool is not installed is skipped with a note on a local run and fails in CI; luacheck comes from the Brewfile locally. The global git hook that blocks staged secrets is described under [Git hooks and secret scanning](#git-hooks-and-secret-scanning)
 

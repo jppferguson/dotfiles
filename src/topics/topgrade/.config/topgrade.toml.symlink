@@ -36,13 +36,21 @@ last = ["system"]
 # gitignored per-machine overlay here (no-op when the file doesn't exist)
 "Brewfile.local" = 'f="${DOTFILES:-$HOME/.dotfiles}/src/topics/homebrew/Brewfile.local"; [ ! -f "$f" ] || brew bundle --file="$f"'
 
+# topgrade has no Prezto step, and a plain pull in [git] would leave its
+# submodules behind
+"Prezto" = 'DOTFILES="${DOTFILES:-$HOME/.dotfiles}" bash "${DOTFILES:-$HOME/.dotfiles}/src/topics/prezto/update.sh"'
+
 [post_commands]
 # The gems step installs new versions alongside old ones, and the leftovers
 # trigger "Unresolved or ambiguous specs" warnings on later runs
 "Gem cleanup" = "gem cleanup"
 
 [git]
-repos = ["~/.dotfiles"]
+# zsh-z: cloned by the z topic's install.sh, with nothing else to update it.
+# Repos that only belong on one machine go in an untracked
+# ~/.config/topgrade.d/local.toml under its own [git] repos; topgrade adds
+# them to this list.
+repos = ["~/.dotfiles", "~/.zprezto-contrib/zsh-z"]
 pull_predefined = false
 
 [containers]

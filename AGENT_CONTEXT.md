@@ -28,12 +28,12 @@ Each directory in `src/topics/<name>/` is a topic. These are the file names the 
 | `<name>.symlink` directory | `install_dotfiles()` | When `dot symlink` runs | Linked as a whole, e.g. `agentrc.symlink` to `~/.agentrc` and `hammerspoon/hammerspoon.symlink` to `~/.hammerspoon` |
 | `.config/<tool>/<file>.symlink` | `install_dotfiles()` | When `dot symlink` runs | A path containing a `/` keeps its structure under `$HOME`, e.g. `ghostty/.config/ghostty/config.symlink` to `~/.config/ghostty/config`; parent directories are created |
 | `install.sh` | `dot install <name>` (sourced), and `src/script/install` (offers every topic interactively, homebrew first; topics can be skipped for good via `DOTFILES_IGNORE` in `~/.localrc`) | One-off setup on a machine; must be safe to re-run | bash |
-| `update.sh` | `src/script/update`, which runs every `update.sh` it finds (or those matching the names passed) | When that script is run by hand; `dot update` only runs topgrade, so a check that should run there is also registered in `topgrade.toml.symlink`'s `[commands]` block, as `vs-code` does | bash |
+| `update.sh` | `src/script/update`, which runs every `update.sh` it finds (or those matching the names passed) | When that script is run by hand; `dot update` only runs topgrade, so a check that should run there is also registered in `topgrade.toml.symlink`'s `[commands]` block, as `vs-code` and `prezto` do | bash |
 
 Topics do not have to supply both scripts. In the current tree:
 
 - Many topics ship no install or update script, because the tool is installed elsewhere or the topic is only shell config: `bun` (`path.zsh`, `completion.zsh`), `pnpm`, `php`, `docker` and `kimi-code` (`path.zsh` only), `git` and `system` (aliases and shell config), `node`, `bash`, `zsh`.
-- Install-only topics are never touched by an update: `agentrc.symlink`, `atuin` (Homebrew upgrades it on the Macs), `hammerspoon`, `herdr`, `mise` (topgrade's built-in mise step upgrades the tools), `rela`, `z`.
+- Install-only topics are never touched by an update: `agentrc.symlink`, `atuin` (Homebrew upgrades it on the Macs), `hammerspoon`, `herdr`, `mise` (topgrade's built-in mise step upgrades the tools), `rela`, `z` (its zsh-z clone is pulled by topgrade's git step instead).
 - Topics with both scripts pair them: `claude`, `duti`, `fonts`, `homebrew`, `macos`, `prezto`, `private-backup`, `temp-sweeper`, `vs-code`.
 - No topic is update-only. `node` has only `aliases.sh` and no scripts, so there is no `dot install node`; global npm packages are updated by topgrade.
 - `set-*.sh` files (in `macos`) are helpers called from a topic's own scripts, except `set-dock.sh`, which `dot dock` sources directly, so changing it changes that command, and `set-sudo-touchid.sh`, which `first-run.sh` calls and which is also run by hand (never from `dot macos`).
