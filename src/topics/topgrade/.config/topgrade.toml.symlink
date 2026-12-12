@@ -26,6 +26,11 @@ assume_yes = true
 # pinned 1.16.2) and broke when Ruby moved from asdf to mise
 disable = ["node", "pnpm", "opencode", "uv", "pi", "pipx", "poetry", "gem", "ruby_gems"]
 display_time = false
+# The run is meant to be unattended: a failed step goes to the summary instead
+# of stopping everything at a Retry? prompt
+ask_retry = false
+# Notify only when something needs a look
+notify_end = "on_failure"
 cleanup = true
 pre_sudo = true
 sudo_loop = true
@@ -46,6 +51,11 @@ last = ["system"]
 # submodules behind
 "Prezto" = 'DOTFILES="${DOTFILES:-$HOME/.dotfiles}" bash "${DOTFILES:-$HOME/.dotfiles}/src/topics/prezto/update.sh"'
 
+[brew]
+# Drop dependencies nothing needs any more, such as the old Python left behind
+# by a Homebrew Python bump
+autoremove = true
+
 [git]
 # zsh-z: cloned by the z topic's install.sh, with nothing else to update it.
 # Repos that only belong on one machine go in an untracked
@@ -55,5 +65,9 @@ repos = ["~/.dotfiles", "~/.zprezto-contrib/zsh-z"]
 pull_predefined = false
 
 [containers]
+# docker system prune --force after the pulls: removes stopped containers,
+# unused networks, dangling images and build cache, but never volumes, so a
+# stopped Supabase stack keeps its data and `supabase start` recreates it
+system_prune = true
 # Locally built image, nothing to pull from a registry
 ignored_containers = ["hermes-agent*"]
