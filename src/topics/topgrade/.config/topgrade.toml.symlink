@@ -16,7 +16,9 @@ assume_yes = true
 # opencode, uv: installed and updated by Homebrew; topgrade can't parse
 # `opencode -v` and the uv step blocks on the cache lock held by long-running
 # uvx MCP servers, with no uv tools or managed Pythons to upgrade
-disable = ["node", "pnpm", "opencode", "uv"]
+# pi: an npm: tool in the mise config, so the mise step upgrades it; its
+# `pi update --self` refuses installs it did not make with `npm i -g`
+disable = ["node", "pnpm", "opencode", "uv", "pi"]
 display_time = false
 cleanup = true
 pre_sudo = true
