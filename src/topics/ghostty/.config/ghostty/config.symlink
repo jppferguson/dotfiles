@@ -1,1 +1,32 @@
+# Ghostty config, linked to ~/.config/ghostty/config by `dot symlink`. Ghostty
+# is on trial alongside iTerm, so the look and behaviour below match the iTerm
+# profile. Everything else keeps Ghostty's default; `ghostty +show-config
+# --default --docs` lists the options. Reload with Cmd-Shift-, after editing.
+
+# The iTerm look: the Mono Nerd Font keeps prompt glyphs to one cell, where the
+# proportional Nerd Font iTerm uses would let them overlap the next character
+font-family = Inconsolata Nerd Font Mono
+font-size = 16
+theme = iTerm2 Solarized Dark
+cursor-style = block
+cursor-style-blink = false
+
+# Selecting text copies it, as in iTerm
+copy-on-select = clipboard
+
+# Option stays Option, as in iTerm: on a UK Mac keyboard Option-3 types #, which
+# macos-option-as-alt would turn into Alt-3
+macos-option-as-alt = false
+
+# Reopen windows, tabs and splits after quitting
+window-save-state = always
+
+# The quick terminal drops from the top like iTerm's "Top" profile, on the
+# screen the mouse is on. Hammerspoon's Cmd-§ opens it when its terminal
+# setting is "Ghostty quick terminal" (see application/toggle.lua)
+quick-terminal-position = top
+quick-terminal-screen = mouse
+
+# Set up the remote shell over ssh: pass TERM through and install Ghostty's
+# terminfo on hosts that lack it
 shell-integration-features = ssh-env,ssh-terminfo
