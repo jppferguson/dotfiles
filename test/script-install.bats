@@ -15,6 +15,14 @@ setup() {
   cp "$REPO/src/script/install" "$REPO/src/script/init" "$DOTFILES/src/script/"
   cp "$REPO/src/functions/general" "$DOTFILES/src/functions/general"
 
+  # print_fancy draws the closing banner with figlet when it is installed,
+  # which breaks text matching on machines that have it; the stub prints the
+  # banner text as given, whether or not figlet is there
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  printf '#!/bin/sh\nshift 2\necho "$*"\n' > "$BATS_TEST_TMPDIR/bin/figlet"
+  chmod +x "$BATS_TEST_TMPDIR/bin/figlet"
+  export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+
   make_topic homebrew 0
   make_topic alpha 0
   make_topic beta 0
