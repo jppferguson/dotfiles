@@ -1,10 +1,9 @@
 # atuin config, linked to ~/.config/atuin/config.toml by `dot symlink`.
 # Shared by every machine, so nothing here is host-specific or secret: the
-# login session and encryption key live in ~/.local/share/atuin.
+# login session and encryption key live in ~/.atuin/data.
 #
-# Key bindings are set by the init flags in completion.zsh, not here: Ctrl-R
-# opens atuin, the up-arrow stays with prezto's history-substring-search.
-# Every other option keeps atuin's default; see
+# Ctrl-R and the up-arrow both open atuin (bound by `atuin init` in
+# completion.zsh). Every option not set here keeps atuin's default; see
 # https://docs.atuin.sh/configuration/config/
 
 # The default hosted sync server. Self-hosting on the Pi would change this.
@@ -16,3 +15,26 @@ update_check = false
 # Put the chosen command on the prompt to edit or confirm rather than running
 # it straight away, matching zsh's HIST_VERIFY in zsh/config.zsh
 enter_accept = false
+
+# Inside a git repo, Ctrl-R starts with that repo's commands; outside one it
+# searches everything. Ctrl-R again cycles to the other filters.
+workspaces = true
+
+# A 20-line search under the prompt instead of a full-screen one
+style = "compact"
+inline_height = 20
+
+# The up-arrow searches this shell session's commands, closest to the
+# history-substring-search behaviour it replaces
+filter_mode_shell_up_key_binding = "session"
+
+# Never record commands that set a credential variable. atuin's own
+# secrets_filter (on by default) already drops known key formats such as AWS,
+# GitHub and Stripe keys; these catch the rest by variable name, flag or
+# bearer header.
+history_filter = [
+  "(?i)\\b\\w*(token|secret|passw(or)?d|api_?key)\\w*=",
+  "\\b[A-Z0-9_]*_KEY=",
+  "(?i)--(api-?key|token|secret|password)[= ]",
+  "(?i)authorization: *bearer ",
+]
