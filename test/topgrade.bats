@@ -15,6 +15,11 @@ CONFIG="$REPO/src/topics/topgrade/.config/topgrade.toml.symlink"
   grep -q '.zprezto-contrib/zsh-z' "$REPO/src/topics/z/install.sh"
 }
 
+@test "topgrade.toml restarts the ollama server after brew upgrades it" {
+  grep -q 'kickstart -k "$agent"' "$CONFIG"
+  grep -q 'com.jamie.ollama' "$CONFIG"
+}
+
 @test "topgrade reads topgrade.toml: an unknown step name would make it fall back to its defaults" {
   command -v topgrade > /dev/null || skip "topgrade not installed"
   run topgrade --config "$CONFIG" --dry-run --only custom_commands

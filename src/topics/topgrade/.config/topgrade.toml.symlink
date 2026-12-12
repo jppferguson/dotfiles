@@ -51,6 +51,13 @@ last = ["system"]
 # submodules behind
 "Prezto" = 'DOTFILES="${DOTFILES:-$HOME/.dotfiles}" bash "${DOTFILES:-$HOME/.dotfiles}/src/topics/prezto/update.sh"'
 
+# A brew upgrade of ollama leaves the launchd-run server on the old version,
+# and brew cleanup then deletes its Cellar; on the next run topgrade's Ollama
+# step (which runs before Brew) hung on `ollama list` against that server.
+# Restart it when the client warns of a version mismatch. com.jamie.ollama is
+# a machine-local LaunchAgent, so this is a no-op where it isn't loaded.
+"Ollama server restart" = 'agent="gui/$(id -u)/com.jamie.ollama"; launchctl print "$agent" >/dev/null 2>&1 || exit 0; ollama -v 2>&1 | grep -q "client version is" || exit 0; launchctl kickstart -k "$agent"'
+
 [brew]
 # Drop dependencies nothing needs any more, such as the old Python left behind
 # by a Homebrew Python bump
