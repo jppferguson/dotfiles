@@ -9,6 +9,15 @@
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
 
+# Run under mise's environment for this repo, so the tools pinned in mise.toml
+# and the global ones (python3 for the Hermes plugin tests) are real binaries on
+# PATH. A shell without `mise activate` has only the shims, which stop
+# resolving outside this repo and under a test's fake HOME.
+if [ -z "${DOTFILES_MISE_EXEC:-}" ] && command -v mise > /dev/null 2>&1; then
+  export DOTFILES_MISE_EXEC=1
+  exec mise exec -C "$PWD" -- bash "$PWD/src/script/validate" "$@"
+fi
+
 check_secrets () {
   # Full history, not just the tree: a secret removed in a later commit is still published
   gitleaks git --no-banner --redact .
