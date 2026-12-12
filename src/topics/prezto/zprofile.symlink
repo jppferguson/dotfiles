@@ -53,7 +53,7 @@ typeset -gU cdpath fpath mailpath path
 # or a clean `env -i` shell (zshenv sources this file), where mise/path.zsh
 # doesn't run. Interactive shells put the real install dirs ahead of these.
 # ~/.local/bin is here for the same reason: user-installed CLIs (claude,
-# hermes, pipx tools, mise on Linux) live there and system/path.zsh only adds
+# hermes, mise on Linux) live there and system/path.zsh only adds
 # it for interactive shells.
 path=(
   ${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims(N)

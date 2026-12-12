@@ -15,10 +15,16 @@ assume_yes = true
 # with pnpm
 # opencode, uv: installed and updated by Homebrew; topgrade can't parse
 # `opencode -v` and the uv step blocks on the cache lock held by long-running
-# uvx MCP servers, with no uv tools or managed Pythons to upgrade
+# uvx MCP servers; its only uv tools are mise's pipx: installs, which the mise
+# step upgrades
 # pi: an npm: tool in the mise config, so the mise step upgrades it; its
 # `pi update --self` refuses installs it did not make with `npm i -g`
-disable = ["node", "pnpm", "opencode", "uv", "pi"]
+# pipx, poetry: poetry and mcp-proxy are pipx: tools in the mise config, so the
+# mise step upgrades them and `poetry self update` would rewrite mise's install
+# gem, ruby_gems: Ruby and its gems are mise tools; `gem update --user-install`
+# filled ~/.gem with copies that shadowed the mise pins (pod ran 1.17.0 over the
+# pinned 1.16.2) and broke when Ruby moved from asdf to mise
+disable = ["node", "pnpm", "opencode", "uv", "pi", "pipx", "poetry", "gem", "ruby_gems"]
 display_time = false
 cleanup = true
 pre_sudo = true
@@ -39,11 +45,6 @@ last = ["system"]
 # topgrade has no Prezto step, and a plain pull in [git] would leave its
 # submodules behind
 "Prezto" = 'DOTFILES="${DOTFILES:-$HOME/.dotfiles}" bash "${DOTFILES:-$HOME/.dotfiles}/src/topics/prezto/update.sh"'
-
-[post_commands]
-# The gems step installs new versions alongside old ones, and the leftovers
-# trigger "Unresolved or ambiguous specs" warnings on later runs
-"Gem cleanup" = "gem cleanup"
 
 [git]
 # zsh-z: cloned by the z topic's install.sh, with nothing else to update it.

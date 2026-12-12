@@ -29,6 +29,13 @@ pnpm = "10"
 "npm:eas-cli" = "latest"
 "npm:puppeteer-mcp-server" = "latest"
 
+# Python CLIs, installed by the pipx: backend through uv. Each gets uv's own
+# managed CPython rather than Homebrew's, so a Homebrew Python bump cannot
+# strand its venv the way it did the old pipx installs, and not the global
+# python above: cffi, which poetry needs, does not build on free-threaded 3.13
+"pipx:mcp-proxy" = { version = "latest", uvx_args = "--python 3.14 --managed-python" }
+"pipx:poetry" = { version = "latest", uvx_args = "--python 3.14 --managed-python" }
+
 [settings]
 # Client repos often pin Node in .nvmrc or .node-version rather than a mise file
 idiomatic_version_file_enable_tools = ["node"]
