@@ -156,6 +156,34 @@ sub_unlink () {
   unlink_dotfiles "$restore"
 }
 
+# Reports the end of a `dot update` to yoji's attention board (doto task 2bde7ebc), so a machine that has gone a month without
+# a successful update shows up there. It never changes what `dot update` returns: no token, no curl, a refused or
+# unreachable post all end in at most a one-line warning. The token comes from `~/.localrc` (YOJI_CHECKIN_TOKEN), never
+# from this repo; the host name defaults to the short hostname (YOJI_CHECKIN_HOST overrides it). The laptop reaches yoji
+# over the tailnet at its `*.personal.os` host (YOJI_CHECKIN_URL overrides the endpoint).
+post_update_check_in () {
+  local update_status=$1
+  [ -n "${YOJI_CHECKIN_TOKEN:-}" ] || return 0
+  command -v curl > /dev/null || return 0
+
+  local url=${YOJI_CHECKIN_URL:-https://yoji.personal.os/api/check-ins}
+  local host=${YOJI_CHECKIN_HOST:-$(hostname -s 2> /dev/null)}
+  local finished_at
+  finished_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  [ -n "$host" ] || return 0
+
+  # The token goes in on stdin as curl config, so it never appears in a process listing
+  if ! printf 'header = "Authorization: Bearer %s"\n' "$YOJI_CHECKIN_TOKEN" |
+    curl --silent --fail --max-time 10 --config - \
+      --header 'Content-Type: application/json' \
+      --data "{\"host\":\"$host\",\"finishedAt\":\"$finished_at\",\"exitStatus\":$update_status}" \
+      "$url" > /dev/null 2>&1
+  then
+    echo "Could not post the yoji check-in (the update itself is unaffected)" >&2
+  fi
+  return 0
+}
+
 sub_update () {
   # Anything run with sudo that writes into Homebrew's prefix (e.g. `sudo gem`)
   # leaves root-owned files behind, and `brew cleanup` then fails on them
@@ -169,6 +197,9 @@ sub_update () {
   # outside an interactive zsh (LaunchAgents, `env -i`) rely on
   command -v mise > /dev/null && mise reshim
   topgrade
+  local update_status=$?
+  post_update_check_in "$update_status"
+  return "$update_status"
 }
 
 sub_upgrade () {
