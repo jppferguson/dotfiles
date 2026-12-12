@@ -40,6 +40,14 @@ the next time one is done.
    installs the tools every later step uses (`gh`, `mise`, `atuin`,
    `macos-defaults`, 1Password, Alfred, OrbStack and the rest). It is slow.
 6. Sign in to 1Password and, in Settings > Developer, turn on its SSH agent.
+   The SSH key lives in 1Password's Private vault, so this Mac needs only the
+   public key: save it as `~/.ssh/id_ed25519.pub` (1Password shows it on the
+   key's item) and keep no private key file. The shared ssh config uses the
+   agent whenever its socket exists. To sign commits here too, add the
+   `[user] signingkey`, `[gpg] format = ssh`, `[gpg "ssh"] program` (1Password's
+   `op-ssh-sign`) and `[commit]`/`[tag] gpgsign = true` settings to
+   `~/.gitconfig.local`, as the MacBook Pro's has, and list the key in
+   `~/.ssh/allowed_signers` so `git log --show-signature` can verify it.
 7. `gh auth login` (choose HTTPS, so `gh` becomes the git credential helper).
    This must come before `private-backup`.
 8. The remaining installers, once each (or `src/script/install` to be offered
@@ -50,7 +58,8 @@ the next time one is done.
    runs), `dot install temp-sweeper`, `dot install private-backup` and
    `dot install macos` (applies the macOS defaults; needs `macos-defaults` from step 5).
 9. atuin: `atuin login -u <user>` and paste the key from 1Password, then
-   `atuin import auto` and `atuin sync`. The commands are in
+   `HISTFILE=~/.zsh_history atuin import zsh`, `atuin history prune` and
+   `atuin sync`. The commands are in
    `src/topics/atuin/completion.zsh`. Only the very first machine runs
    `atuin register` instead.
 10. Optional, once only: `bash src/topics/macos/first-run.sh`. It has side
