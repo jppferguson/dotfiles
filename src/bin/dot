@@ -35,6 +35,7 @@ sub_help () {
   echo "   clean            Clean up caches (brew)"
   echo "   claude {cmd}     Manage Claude configuration (install|status|diff|sync|backup)"
   echo "   dock             Apply macOS Dock settings"
+  echo "   doctor           Read-only health check of the links, rc files, tools and workflows (exits 1 on a failure)"
   echo "   duti             Set default apps for file types (UTI)"
   echo "   edit             Open dotfiles in IDE ($EDITOR) and Git GUI ($GITGUI)"
   echo "   help             This help message"
@@ -87,11 +88,15 @@ sub_claude () {
 }
 
 sub_completion () {
-  echo "cd clean claude dock duti edit help install macos reload symlink test unlink update upgrade validate"
+  echo "cd clean claude dock doctor duti edit help install macos reload symlink test unlink update upgrade validate"
 }
 
 sub_dock () {
   . "${DOTFILES}/src/topics/macos/set-dock.sh" && echo "Dock reloaded."
+}
+
+sub_doctor () {
+  "$DOTFILES"/src/script/doctor "$@"
 }
 
 sub_duti () {

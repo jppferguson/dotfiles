@@ -1,0 +1,421 @@
+#!/usr/bin/env bash
+#
+# dot doctor: runs the dotfiles health checks together and prints one
+# ok / warn / fail line per check, then a summary. Exits 1 when any check
+# fails, 0 otherwise. Strictly read-only: it never links, removes, installs or
+# edits anything. A check whose tool is missing (brew, gh, shellcheck, zsh)
+# degrades to a warn instead of stopping the run.
+#
+# Usage: doctor
+# Environment: DOTFILES (defaults to the repo this script lives in) and HOME
+# are the only two trees it reads, so a test can point both at a fixture.
+#
+###############################################################################
+
+if [ -z "${DOTFILES:-}" ]
+then
+  DOTFILES=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+fi
+DOTFILES="${DOTFILES%/}"
+export DOTFILES
+
+DOTFILES_TOPIC_ROOT="$DOTFILES/src/topics"
+
+# symlink_destination and prune_dead_links; sourcing only defines functions
+# (plus colour variables)
+# shellcheck disable=SC1091
+. "$DOTFILES/src/functions/general"
+
+ok_count=0
+warn_count=0
+fail_count=0
+
+report () {
+  local level=$1 name=$2 message=$3 colour
+  case "$level" in
+    ok) colour=$cGreen; ok_count=$((ok_count + 1)) ;;
+    warn) colour=$cYellow; warn_count=$((warn_count + 1)) ;;
+    *) colour=$cRed; fail_count=$((fail_count + 1)) ;;
+  esac
+  printf '%s%-4s%s %-22s %s\n' "$colour" "$level" "$cNo" "$name" "$message"
+}
+
+# Prints each further line of a multi-line detail, indented under the check
+detail () {
+  local line
+  while IFS= read -r line
+  do
+    [ -n "$line" ] && printf '       %s\n' "$line"
+  done
+  return 0
+}
+
+# run_limited <seconds> <command...>: runs a command that could hang (an
+# interactive shell, a network call) and kills it once the time is up
+run_limited () {
+  local seconds=$1 pid watcher status
+  shift
+  "$@" &
+  pid=$!
+  ( sleep "$seconds"; kill "$pid" 2> /dev/null ) > /dev/null 2>&1 &
+  watcher=$!
+  wait "$pid" 2> /dev/null
+  status=$?
+  kill "$watcher" 2> /dev/null
+  wait "$watcher" 2> /dev/null
+  return "$status"
+}
+
+# Every *.symlink source, NUL separated
+list_symlink_sources () {
+  find "$DOTFILES_TOPIC_ROOT" -name '*.symlink' -prune -print0 2> /dev/null
+}
+
+# Links the installers make that are not *.symlink files: source|destination
+extra_links () {
+  [ -f "$DOTFILES_TOPIC_ROOT/herdr/config.toml" ] &&
+    echo "$DOTFILES_TOPIC_ROOT/herdr/config.toml|$HOME/.config/herdr/config.toml"
+  return 0
+}
+
+check_symlinks () {
+  local src dst target problems=() checked=0
+  while IFS= read -r -d '' src
+  do
+    dst=$(symlink_destination "$src")
+    checked=$((checked + 1))
+    if [ -L "$dst" ]
+    then
+      target=$(readlink "$dst")
+      if [ ! -e "$dst" ]
+      then
+        problems+=("fail:dangling link $dst -> $target")
+      elif [ "$target" != "$src" ]
+      then
+        problems+=("warn:$dst points at $target, not $src")
+      fi
+    elif [ -e "$dst" ]
+    then
+      problems+=("fail:$dst is a real file, expected a link to $src")
+    else
+      problems+=("fail:$dst is missing, expected a link to $src")
+    fi
+  done < <(list_symlink_sources)
+
+  while IFS='|' read -r src dst
+  do
+    [ -n "$src" ] || continue
+    checked=$((checked + 1))
+    if [ -L "$dst" ]
+    then
+      [ -e "$dst" ] || problems+=("fail:dangling link $dst -> $(readlink "$dst")")
+    elif [ -e "$dst" ]
+    then
+      problems+=("fail:$dst is a real file, expected a link to $src")
+    else
+      problems+=("warn:$dst is not linked (run dot install for its topic)")
+    fi
+  done < <(extra_links)
+
+  # Dangling links into the repo that no current topic accounts for
+  local link
+  while IFS= read -r -d '' link
+  do
+    target=$(readlink "$link")
+    case "$target" in
+      "$DOTFILES"/*)
+        if [ ! -e "$link" ]
+        then
+          local known=false entry
+          for entry in "${problems[@]}"
+          do
+            [[ "$entry" == "fail:dangling link $link "* ]] && known=true
+          done
+          $known || problems+=("fail:dangling link $link -> $target")
+        fi
+        ;;
+    esac
+  done < <(
+    find "$HOME" -maxdepth 1 -type l -print0 2> /dev/null
+    find "$HOME/.config" -maxdepth 1 -type l -print0 2> /dev/null
+  )
+
+  if [ ${#problems[@]} -eq 0 ]
+  then
+    report ok symlinks "$checked links resolve into the repo"
+    return
+  fi
+  local worst=warn entry
+  for entry in "${problems[@]}"
+  do
+    [ "${entry%%:*}" = fail ] && worst=fail
+  done
+  report "$worst" symlinks "${#problems[@]} of $checked links need attention"
+  for entry in "${problems[@]}"
+  do
+    echo "${entry#*:}"
+  done | detail
+}
+
+check_claude () {
+  local dot_bin="$DOTFILES/src/bin/dot" output status
+  if [ ! -x "$dot_bin" ]
+  then
+    report warn claude-status "$dot_bin not found, cannot run dot claude status"
+    return
+  fi
+  output=$(run_limited 60 "$dot_bin" claude status 2>&1 < /dev/null)
+  status=$?
+  if [ "$status" -eq 0 ]
+  then
+    report ok claude-status "dot claude status is clean"
+  else
+    report fail claude-status "dot claude status exited $status"
+    # Strip colour codes from its report
+    printf '%s\n' "$output" | sed $'s/\033\\[[0-9;]*m//g' | grep -Ev '^$|Claude configuration status' | detail
+  fi
+}
+
+check_cruft () {
+  local rc target seen=() hits=() already file
+  for rc in "$HOME/.zshrc" "$HOME/.zprofile" "$HOME/.zshenv" "$HOME/.bash_profile" "$HOME/.bashrc"
+  do
+    [ -e "$rc" ] || continue
+    # Follow links, so a tracked rc file is scanned once however it is reached
+    target=$rc
+    while [ -L "$target" ]
+    do
+      file=$(readlink "$target")
+      case "$file" in
+        /*) target=$file ;;
+        *) target="$(dirname "$target")/$file" ;;
+      esac
+    done
+    already=false
+    for file in "${seen[@]}"
+    do
+      [ "$file" = "$target" ] && already=true
+    done
+    $already && continue
+    seen+=("$target")
+    [ -f "$target" ] || continue
+    while IFS= read -r file
+    do
+      hits+=("$rc:$file")
+    done < <(grep -nE 'Added by|# kimi-code|Docker Desktop|/Users/' "$target" 2> /dev/null)
+  done
+
+  if [ ${#hits[@]} -eq 0 ]
+  then
+    report ok installer-cruft "no installer blocks or absolute /Users/ paths in the rc files"
+  else
+    report fail installer-cruft "${#hits[@]} suspect line(s) in the rc files (see the fold-installer-cruft skill)"
+    printf '%s\n' "${hits[@]}" | detail
+  fi
+}
+
+check_duplicate_targets () {
+  local src duplicates
+  duplicates=$(
+    while IFS= read -r -d '' src
+    do
+      symlink_destination "$src"
+    done < <(list_symlink_sources) | sort | uniq -d
+  )
+  if [ -z "$duplicates" ]
+  then
+    report ok duplicate-targets "every *.symlink maps to its own \$HOME path"
+  else
+    report fail duplicate-targets "$(printf '%s\n' "$duplicates" | wc -l | tr -d ' ') \$HOME path(s) claimed by more than one topic"
+    local dup
+    while IFS= read -r dup
+    do
+      echo "$dup:"
+      while IFS= read -r -d '' src
+      do
+        [ "$(symlink_destination "$src")" = "$dup" ] && echo "  ${src#"$DOTFILES"/}"
+      done < <(list_symlink_sources)
+    done <<< "$duplicates" | detail
+  fi
+}
+
+check_brew () {
+  local brewfile="$DOTFILES_TOPIC_ROOT/homebrew/Brewfile.symlink" output
+  if ! command -v brew > /dev/null 2>&1
+  then
+    report warn brew-bundle "brew is not installed, skipped"
+  elif [ ! -f "$brewfile" ]
+  then
+    report warn brew-bundle "no Brewfile at $brewfile"
+  elif output=$(HOMEBREW_NO_AUTO_UPDATE=1 run_limited 120 brew bundle check --no-upgrade --file "$brewfile" 2>&1)
+  then
+    report ok brew-bundle "the Brewfile is satisfied"
+  else
+    report warn brew-bundle "the Brewfile has unmet entries"
+    printf '%s\n' "$output" | head -20 | detail
+  fi
+}
+
+check_shellcheck_and_bats () {
+  local skips="n/a" shellcheck_note
+  if [ -d "$DOTFILES/test" ]
+  then
+    skips=$( (grep -hE '^[[:space:]]*(.*\|\| )?skip( |$)' "$DOTFILES"/test/*.bats 2> /dev/null || true) | wc -l | tr -d ' ')
+  fi
+
+  if ! command -v shellcheck > /dev/null 2>&1
+  then
+    report warn shellcheck-bats "shellcheck is not installed, skipped ($skips skip call(s) in test/*.bats)"
+    return
+  fi
+
+  local scripts=() script
+  while IFS= read -r script
+  do
+    scripts+=("$script")
+  done < <(
+    find "$DOTFILES/src/bin" "$DOTFILES/src/script" -type f ! -name git-wtf 2> /dev/null
+    find "$DOTFILES/src/topics" -name '*.sh' ! -path '*/prezto/*' 2> /dev/null
+  )
+  if [ ${#scripts[@]} -eq 0 ]
+  then
+    report warn shellcheck-bats "no scripts found to check"
+    return
+  fi
+  local findings count
+  findings=$(shellcheck --severity=warning --format=gcc "${scripts[@]}" 2> /dev/null)
+  count=0
+  [ -n "$findings" ] && count=$(printf '%s\n' "$findings" | wc -l | tr -d ' ')
+  shellcheck_note="$count shellcheck warning(s), $skips skip call(s) in test/*.bats"
+  if [ "$count" -eq 0 ]
+  then
+    report ok shellcheck-bats "$shellcheck_note"
+  else
+    report fail shellcheck-bats "$shellcheck_note"
+    printf '%s\n' "$findings" | head -10 | detail
+  fi
+}
+
+check_git_status () {
+  local changes
+  if ! command -v git > /dev/null 2>&1 || ! git -C "$DOTFILES" rev-parse --git-dir > /dev/null 2>&1
+  then
+    report warn git-status "$DOTFILES is not a git checkout, skipped"
+    return
+  fi
+  changes=$(git -C "$DOTFILES" status --short 2> /dev/null)
+  if [ -z "$changes" ]
+  then
+    report ok git-status "the working tree is clean"
+  else
+    report warn git-status "$(printf '%s\n' "$changes" | wc -l | tr -d ' ') uncommitted change(s)"
+    printf '%s\n' "$changes" | head -10 | detail
+  fi
+}
+
+check_workflows () {
+  local workflow name conclusion bad=() good=() unknown=() found=false
+  if [ ! -d "$DOTFILES/.github/workflows" ]
+  then
+    report warn workflows "no .github/workflows directory"
+    return
+  fi
+  if ! command -v gh > /dev/null 2>&1
+  then
+    report warn workflows "gh is not installed, skipped"
+    return
+  fi
+  for workflow in "$DOTFILES"/.github/workflows/*.yml "$DOTFILES"/.github/workflows/*.yaml
+  do
+    [ -f "$workflow" ] || continue
+    grep -qE '^[[:space:]]*schedule:' "$workflow" || continue
+    found=true
+    name=$(basename "$workflow")
+    if conclusion=$(cd "$DOTFILES" && run_limited 30 gh run list --workflow "$name" --limit 1 --json conclusion --jq '.[0].conclusion' 2> /dev/null)
+    then
+      case "$conclusion" in
+        success) good+=("$name") ;;
+        "") unknown+=("$name: no completed run") ;;
+        *) bad+=("$name: $conclusion") ;;
+      esac
+    else
+      unknown+=("$name: gh could not read the runs (offline or not logged in)")
+    fi
+  done
+  if ! $found
+  then
+    report ok workflows "no scheduled workflows"
+  elif [ ${#bad[@]} -gt 0 ]
+  then
+    report fail workflows "${#bad[@]} scheduled workflow(s) last concluded badly"
+    printf '%s\n' "${bad[@]}" "${unknown[@]}" | detail
+  elif [ ${#unknown[@]} -gt 0 ]
+  then
+    report warn workflows "could not confirm every scheduled workflow"
+    printf '%s\n' "${unknown[@]}" | detail
+  else
+    report ok workflows "last run of ${#good[@]} scheduled workflow(s) succeeded"
+  fi
+}
+
+check_completions () {
+  local missing=() output name wanted=(git)
+  if ! command -v zsh > /dev/null 2>&1
+  then
+    report warn completions "zsh is not installed, skipped"
+    return
+  fi
+  if [ ! -f "$HOME/.zshrc" ]
+  then
+    report warn completions "no ~/.zshrc, skipped"
+    return
+  fi
+  command -v brew > /dev/null 2>&1 && wanted+=(brew)
+  output=$(HISTFILE=/dev/null run_limited 30 zsh -ic 'print -r -- "COMPS:${(kj: :)_comps}"' < /dev/null 2> /dev/null | grep '^COMPS:' | tail -1)
+  if [ -z "$output" ]
+  then
+    report warn completions "an interactive zsh printed nothing (timed out or no compinit)"
+    return
+  fi
+  for name in "${wanted[@]}"
+  do
+    case " ${output#COMPS:} " in
+      *" $name "*) ;;
+      *) missing+=("$name") ;;
+    esac
+  done
+  if [ ${#missing[@]} -eq 0 ]
+  then
+    report ok completions "${wanted[*]} completions are registered in an interactive zsh"
+  else
+    report fail completions "no completion registered for: ${missing[*]}"
+  fi
+}
+
+check_prune () {
+  local output
+  output=$(prune_dead_links false 2>&1)
+  if [[ "$output" == Found* ]]
+  then
+    report warn prune "dot symlink --prune would remove dangling links"
+    printf '%s\n' "$output" | grep '^  ' | detail
+  else
+    report ok prune "dot symlink --prune has nothing to remove"
+  fi
+}
+
+echo "dot doctor ($DOTFILES)"
+check_symlinks
+check_claude
+check_cruft
+check_duplicate_targets
+check_brew
+check_shellcheck_and_bats
+check_git_status
+check_workflows
+check_completions
+check_prune
+
+echo
+echo "$ok_count ok, $warn_count warn, $fail_count fail"
+[ "$fail_count" -eq 0 ]

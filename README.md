@@ -46,6 +46,7 @@ You can find this script in `src/bin/`. Run `dot help` to see all available comm
 - **`dot install {pkg}`** - Install a specific package/topic
 - **`dot macos`** - Apply macOS system defaults
 - **`dot reload`** - Reload shell configuration
+- **`dot doctor`** - Read-only health check: link health, `dot claude status`, installer cruft in the rc files, duplicate `$HOME` targets, `brew bundle check`, shellcheck, uncommitted changes, the last run of each scheduled workflow, a completion smoke test and `dot symlink --prune` in dry-run. Prints one `ok`/`warn`/`fail` line per check and exits 1 on any `fail`; a missing tool is a `warn`. The `/dot-doctor` skill runs it, explains each failure and offers to file doto tasks
 - **`dot symlink`** - Re-run bootstrap to create/update symlinks
 - **`dot symlink --prune [--yes]`** - List (or, with `--yes`, remove) dangling `$HOME` symlinks left by deleted topics
 - **`dot test`** - Run tests
