@@ -66,3 +66,13 @@ Read the relevant file before substantial work of that kind (do not preload them
 - `~/.agentrc/standards/anti-ai-patterns.md` - full list of banned AI-generated patterns
 - `~/.agentrc/standards/best-practices.md` - development philosophy
 - `~/.agentrc/standards/tech-stack.md` - default technology choices
+
+## iTerm browser pane
+
+Only when running inside iTerm2 (`$TERM_PROGRAM` is `iTerm.app`): when you start working on something that has a web page, such as an issue, a pull request, or documentation the user mentioned, show that page in the workgroup's browser so the user can follow along. Run this, and ignore any failure:
+
+```sh
+~/.config/iterm2/it2 session set-var --peer-name Browser user.browserURL '<URL>'
+```
+
+Skip this in any other terminal or environment.
