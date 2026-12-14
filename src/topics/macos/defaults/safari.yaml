@@ -10,20 +10,11 @@ data:
     WebKitInitialTimedLayoutDelay: 0.25
     WebKitResourceTimedLayoutDelay: 0.0001
 
-    # Hide Safari's bookmarks bar by default
-    ShowFavoritesBar: false
-
-    # Hide Safari's sidebar in Top Sites
-    ShowSidebarInTopSites: false
-
     # Enabling Safari's debug menu
     IncludeInternalDebugMenu: true
 
     # Disable Safari notifications
     CanPromptForPushNotifications: false
-
-    # Disable Safari’s Top Sites
-    DebugSafari4IncludeTopSites: false
 
     # Enable continuous spellchecking
     WebContinuousSpellCheckingEnabled: true
@@ -40,16 +31,12 @@ data:
     # Making Safari's search banners default to Contains instead of Starts With
     FindOnPageMatchesWordStartsOnly: false
 
-    # Removing useless icons from Safari's bookmarks bar
-    ProxiesInBookmarksBar: []
-
     # Allow hitting the Backspace key to go to the previous page in history
     # com.apple.Safari.ContentPageGroupIdentifier.WebKit2BackspaceKeyNavigationEnabled: true
 
     # Enabling the Develop menu and the Web Inspector in Safari
     IncludeDevelopMenu: true
     WebKitDeveloperExtrasEnabledPreferenceKey: true
-    "com.apple.Safari.ContentPageGroupIdentifier.WebKit2DeveloperExtrasEnabled": true
 
     # Show the full URL in the address bar (note: this still hides the scheme)
     ShowFullURLInSmartSearchField: true
@@ -84,19 +71,12 @@ data:
     # Prevent Safari from opening ‘safe’ files automatically after downloading
     AutoOpenSafeDownloads: false
 
-    # Press Tab to highlight each item on a web page
-    WebKitTabToLinksPreferenceKey: true
-    "com.apple.Safari.ContentPageGroupIdentifier.WebKit2TabsToLinks": true
-
     # Remove downloads list items
     # 0 = manually
     # 1 = when safari quits
     # 2 = upon successful download
     # 3 = after on day
     DownloadsClearingPolicy: 0
-
-    # Show icons in tabs
-    ShowIconsInTabs: true
 
     # Command-clicking a link creates tabs
     CommandClickMakesTabs: true
@@ -107,17 +87,8 @@ data:
     # Command + 1 through 9 switches tabs
     Command1Through9SwitchesTabs: false
 
-    # Try to prevent cross-site tracking
-    WebKitStorageBlockingPolicy: 1
-
     # Allow websites to check if ApplePay is enabled
     WebKitPreferences.applePayCapabilityDisclosureAllowed: true
-
-    # Enable Extensions
-    ExtensionsEnabled: true
-
-    # Disable hyperlink auditing / tracking
-    "com.apple.Safari.ContentPageGroupIdentifier.WebKit2HyperlinkAuditingEnabled": false
 
     # Update extensions automatically
     InstallExtensionUpdatesAutomatically: true
