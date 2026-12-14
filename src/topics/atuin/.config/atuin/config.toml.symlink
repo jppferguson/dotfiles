@@ -16,17 +16,17 @@ update_check = false
 # it straight away, matching zsh's HIST_VERIFY in zsh/config.zsh
 enter_accept = false
 
-# Inside a git repo, Ctrl-R starts with that repo's commands; outside one it
-# searches everything. Ctrl-R again cycles to the other filters.
-workspaces = true
+# Ctrl-R searches every machine's synced history wherever it is opened, rather
+# than narrowing to the current git repo. Ctrl-R again cycles to the other
+# filters (host, session, directory).
+workspaces = false
 
 # A 20-line search under the prompt instead of a full-screen one
 style = "compact"
 inline_height = 20
 
-# The up-arrow searches this shell session's commands, closest to the
-# history-substring-search behaviour it replaces
-filter_mode_shell_up_key_binding = "session"
+# The up-arrow searches the same synced history as Ctrl-R
+filter_mode_shell_up_key_binding = "global"
 
 # Never record commands that set a credential variable. atuin's own
 # secrets_filter (on by default) already drops known key formats such as AWS,
