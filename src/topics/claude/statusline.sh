@@ -319,6 +319,37 @@ parse_usage_data() {
     eval "$fields"
 }
 
+# When Claude Code passes the rate limits on stdin, the API path never runs and the
+# cache would go stale. Merge the stdin numbers into it (at most once a minute) so
+# other readers, such as personal-os scripts/claude-usage.mjs, keep fresh numbers.
+# Only five_hour and seven_day are replaced; extra_usage and the rest are kept.
+persist_stdin_rates() {
+    local age existing merged tmp
+    age=$(file_age "$cache_file")
+    [ -n "$age" ] && [ "$age" -lt "$cache_max_age" ] && return 0
+    existing=$(cat "$cache_file" 2>/dev/null)
+    printf '%s' "$existing" | jq -e 'type == "object"' >/dev/null 2>&1 || existing='{}'
+    merged=$(printf '%s' "$input" | jq -c --argjson base "$existing" '
+        def window($w; $old):
+            if ($w.used_percentage // null) == null then $old
+            else ($old // {}) + {
+                utilization: $w.used_percentage,
+                utilization_precise: $w.used_percentage,
+                resets_at: (if ($w.resets_at // null) == null then ($old.resets_at // null)
+                            else ($w.resets_at | floor | todate) end)
+            } end;
+        .rate_limits as $r
+        | $base
+        | .five_hour = window($r.five_hour; $base.five_hour)
+        | .seven_day = window($r.seven_day; $base.seven_day)' 2>/dev/null) || return 0
+    [ -n "$merged" ] || return 0
+    prepare_cache_dir
+    tmp="${cache_file}.tmp.$$"
+    (umask 077; printf '%s\n' "$merged" > "$tmp") && mv -f "$tmp" "$cache_file" 2>/dev/null
+    rm -f "$tmp" 2>/dev/null
+    return 0
+}
+
 usage_data=""
 extra_enabled="false"
 
@@ -390,8 +421,9 @@ if $have_jq; then
         if [ -z "$usage_data" ] && [ -f "$cache_file" ]; then
             usage_data=$(cat "$cache_file" 2>/dev/null)
         fi
-    elif [ -f "$cache_file" ]; then
-        usage_data=$(cat "$cache_file" 2>/dev/null)
+    else
+        persist_stdin_rates
+        [ -f "$cache_file" ] && usage_data=$(cat "$cache_file" 2>/dev/null)
     fi
 
     if [ -n "$usage_data" ] && parse_usage_data; then
