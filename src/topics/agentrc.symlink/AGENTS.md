@@ -25,10 +25,15 @@ Project knowledge (brief, decisions, log) lives in Rela, keyed by the doto proje
 
 Commits:
 
-- Commit without asking on a feature branch or worktree once checks pass, as part of work I asked for (a doto ticket, a fix). Never commit straight to `main` or push unprompted.
+- Commit without asking on a task branch in its worktree once checks pass, as part of work I asked for (a doto ticket, a fix). Never commit straight to `main` or push unprompted.
 - Never commit mid-fix or with failing checks. A failure that predates the change (it reproduces on a clean `main`) does not block, but name it in the commit or completion comment.
 - When I approve ("commit that", "yes"), commit immediately without asking again.
 - Commit messages: specific and imperative. No emojis. Explain the why for non-obvious changes.
+
+Branches and worktrees:
+
+- Never switch branches (`git checkout`, `git switch`) or stage task work in a repository's main checkout. Other sessions and I work there at the same time, and moving it carries their uncommitted changes onto the wrong branch.
+- Do branch work in a worktree created from the up-to-date base branch: where the project's `AGENTS.md` says, otherwise `../<repo>-worktrees/<id8>-<slug>` beside the checkout. Remove it once its branch is merged.
 
 Dev servers:
 

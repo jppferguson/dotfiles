@@ -52,7 +52,8 @@ Keep the lease alive while you work: call `mcp__doto__refresh_lease` after each 
 ## Step 3: Do the work
 
 - Detect the package manager from the lockfile and use it consistently.
-- Name the branch and worktree the way the project's `AGENTS.md` says. Without a rule there, use `<type>/<id8>-<slug>` for the branch (`<id8>` the first 8 characters of the task ID, `<type>` one of `feat`, `fix`, `chore`, `spike`) and `<id8>-<slug>` for the worktree folder.
+- Work in a new worktree, never in the main checkout: `git fetch`, then `git worktree add -b <branch> <path> origin/<base branch>`, and run everything from there. Do not `git checkout` or `git switch` the main checkout; other sessions and the human are using it.
+- Name the branch and worktree the way the project's `AGENTS.md` says. Without a rule there, use `<type>/<id8>-<slug>` for the branch (`<id8>` the first 8 characters of the task ID, `<type>` one of `feat`, `fix`, `chore`, `spike`) and `../<repo>-worktrees/<id8>-<slug>` for the worktree, beside the checkout.
 - Match existing patterns in the area you are touching; use project skills when one fits.
 - Keep changes scoped to the task. Surface anything larger rather than expanding silently.
 - Add or update tests where the acceptance criteria imply verification.
