@@ -14,7 +14,7 @@ setup() {
 
   mkdir -p "$HOME/.claude" "$TOPIC/agents" "$AGENTRC/skills/some-skill" "$DOTFILES/src/functions"
   cp "$REPO/src/functions/general" "$DOTFILES/src/functions/general"
-  cp "$REPO/src/topics/claude/install.sh" "$REPO/src/topics/claude/update.sh" "$REPO/src/topics/claude/merge-settings.sh" "$REPO/src/topics/claude/render-plist.sh" "$REPO/src/topics/claude/com.jppferguson.claude-settings-sync.plist.template" "$TOPIC/"
+  cp "$REPO/src/topics/claude/install.sh" "$REPO/src/topics/claude/update.sh" "$REPO/src/topics/claude/merge-settings.sh" "$REPO/src/topics/claude/render-plist.sh" "$REPO/src/topics/claude/link-assets.sh" "$REPO/src/topics/claude/agent-sync.sh" "$REPO/src/topics/claude/com.jppferguson.claude-settings-sync.plist.template" "$TOPIC/"
   mkdir -p "$TOPIC/hooks" "$HOME/.claude/hooks"
   touch "$TOPIC/statusline.sh" "$AGENTRC/AGENTS.md" "$TOPIC/hooks/session-start-title.sh" "$TOPIC/hooks/user-prompt-title.sh"
   echo '{"model": "opus", "env": {"A": "public"}}' > "$TOPIC/settings.json"
@@ -154,7 +154,7 @@ EOF
   [ "$status" -eq 0 ]
   refute_contains "__HOME__"
   refute_contains "__DOTFILES__"
-  assert_contains "<string>$DOTFILES/src/topics/claude/merge-settings.sh</string>"
+  assert_contains "<string>$DOTFILES/src/topics/claude/agent-sync.sh</string>"
   assert_contains "<string>$HOME/Library/Logs/claude-settings-sync.log</string>"
 }
 
@@ -168,7 +168,7 @@ EOF
   [ "$status" -eq 0 ]
   refute_contains "__HOME__"
   refute_contains "__DOTFILES__"
-  assert_contains "<string>$BATS_TEST_TMPDIR/x&amp;y|z/src/topics/claude/merge-settings.sh</string>"
+  assert_contains "<string>$BATS_TEST_TMPDIR/x&amp;y|z/src/topics/claude/agent-sync.sh</string>"
   assert_contains "<string>$BATS_TEST_TMPDIR/a&amp;b|c\\d&lt;e&gt;/Library/Logs/claude-settings-sync.log</string>"
 }
 
@@ -463,6 +463,93 @@ EOF
   [ "$(ls -d "$HOME"/.claude/backups/2026-09-* | wc -l)" -eq 5 ]
   [ ! -e "$HOME/.claude/backups/2026-09-01-120000" ]
   [ -d "$HOME/.claude/backups/2026-09-07-120000" ]
+}
+
+@test "link-assets: links a new skill and a new hook without DOTFILES set" {
+  mkdir "$AGENTRC/skills/new-skill"
+  touch "$TOPIC/hooks/new-hook.sh"
+
+  run env -u DOTFILES bash "$TOPIC/link-assets.sh"
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$HOME/.claude/skills/new-skill")" = "$AGENTRC/skills/new-skill" ]
+  [ "$(readlink "$HOME/.claude/hooks/new-hook.sh")" = "$TOPIC/hooks/new-hook.sh" ]
+}
+
+@test "link-assets: prints nothing when every link is current" {
+  run bash "$TOPIC/link-assets.sh"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
+@test "link-assets: removes links to a skill and a hook the repo no longer has" {
+  rmdir "$AGENTRC/skills/some-skill"
+  rm "$TOPIC/hooks/user-prompt-title.sh"
+
+  run bash "$TOPIC/link-assets.sh"
+  [ "$status" -eq 0 ]
+  [ ! -L "$HOME/.claude/skills/some-skill" ]
+  [ ! -L "$HOME/.claude/hooks/user-prompt-title.sh" ]
+  [ -L "$HOME/.claude/hooks/session-start-title.sh" ]
+}
+
+@test "link-assets: leaves other tools' entries alone, dangling links included" {
+  mkdir "$HOME/.claude/skills/real-skill"
+  ln -s ../../.agents/skills/gone "$HOME/.claude/skills/other-tool"
+  echo local > "$HOME/.claude/hooks/herdr.sh"
+
+  run bash "$TOPIC/link-assets.sh"
+  [ "$status" -eq 0 ]
+  [ -d "$HOME/.claude/skills/real-skill" ]
+  [ "$(readlink "$HOME/.claude/skills/other-tool")" = ../../.agents/skills/gone ]
+  [ "$(cat "$HOME/.claude/hooks/herdr.sh")" = local ]
+}
+
+@test "link-assets: does not replace a real skill or another tool's link of the same name" {
+  mkdir "$AGENTRC/skills/taken" "$AGENTRC/skills/linked" "$HOME/.claude/skills/taken"
+  ln -s /elsewhere "$HOME/.claude/skills/linked"
+
+  run bash "$TOPIC/link-assets.sh"
+  [ "$status" -eq 0 ]
+  assert_contains "Left $HOME/.claude/skills/taken alone"
+  [ ! -L "$HOME/.claude/skills/taken" ]
+  [ "$(readlink "$HOME/.claude/skills/linked")" = /elsewhere ]
+}
+
+@test "install: replaces a real skill of the same name after backing it up" {
+  rm "$HOME/.claude/skills/some-skill"
+  mkdir "$HOME/.claude/skills/some-skill"
+  touch "$HOME/.claude/skills/some-skill/mine"
+
+  run bash "$TOPIC/install.sh"
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$HOME/.claude/skills/some-skill")" = "$AGENTRC/skills/some-skill" ]
+  ls "$HOME"/.claude/backups/*/some-skill/mine
+}
+
+@test "agent-sync: merges settings and links a new skill" {
+  echo '{"model": "sonnet"}' > "$TOPIC/settings.json"
+  mkdir "$AGENTRC/skills/new-skill"
+
+  run env -u DOTFILES -u TERM bash "$TOPIC/agent-sync.sh"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r .model "$HOME/.claude/settings.json")" = sonnet ]
+  [ -L "$HOME/.claude/skills/new-skill" ]
+}
+
+@test "agent-sync: still links skills, but exits non-zero, when the merge fails" {
+  echo '{"model": ' > "$TOPIC/settings.json"
+  mkdir "$AGENTRC/skills/new-skill"
+
+  run bash "$TOPIC/agent-sync.sh"
+  [ "$status" -ne 0 ]
+  [ -L "$HOME/.claude/skills/new-skill" ]
+}
+
+@test "render-plist: watches the skills and hooks directories" {
+  run bash "$TOPIC/render-plist.sh"
+  [ "$status" -eq 0 ]
+  assert_contains "<string>$DOTFILES/src/topics/agentrc.symlink/skills</string>"
+  assert_contains "<string>$DOTFILES/src/topics/claude/hooks</string>"
 }
 
 # ── statusline.sh ───────────────────────────────────────

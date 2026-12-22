@@ -7,12 +7,14 @@
     <key>ProgramArguments</key>
     <array>
         <string>/bin/bash</string>
-        <string>__DOTFILES__/src/topics/claude/merge-settings.sh</string>
+        <string>__DOTFILES__/src/topics/claude/agent-sync.sh</string>
     </array>
     <key>WatchPaths</key>
     <array>
         <string>__DOTFILES__/src/topics/claude/settings.json</string>
         <string>__DOTFILES__/src/topics/claude/settings.local.json</string>
+        <string>__DOTFILES__/src/topics/claude/hooks</string>
+        <string>__DOTFILES__/src/topics/agentrc.symlink/skills</string>
     </array>
     <key>StandardOutPath</key>
     <string>__HOME__/Library/Logs/claude-settings-sync.log</string>

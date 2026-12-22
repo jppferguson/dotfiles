@@ -73,7 +73,7 @@ Only use this when:
 
 - The config directory mixes real config with runtime/install state (most `~/.config/<tool>/` directories with logs/sockets/session files).
 
-The template's `link_item()` helper: skips if already correctly linked, backs up a pre-existing real file/dir to a timestamped `backups/` folder before replacing it, then `ln -sfn`. Copy that helper rather than re-deriving it.
+The template's `link_item()` helper (in `src/topics/claude/link-assets.sh` and `src/topics/herdr/install.sh`): skips if already correctly linked, backs up a pre-existing real file/dir to a timestamped `backups/` folder before replacing it, then `ln -sfn`. Copy that helper rather than re-deriving it.
 
 `dot install <name>` already dispatches generically to `src/topics/<name>/install.sh` (see `sub_install` in `src/bin/dot`) - no changes to `src/bin/dot` are needed unless the topic needs extra subcommands (status/diff/sync/backup, as `claude` has via `sub_claude`). Don't add those unless asked; a plain `install.sh` is enough for a single config file. Remember a new `install.sh` also runs on every fresh-machine install, so keep it idempotent.
 

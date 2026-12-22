@@ -11,7 +11,7 @@ Anything Claude-specific (settings.json, subagents, statusline) lives in `src/to
   - `~/.codex/AGENTS.md -> ~/.agentrc/AGENTS.md` (if Codex is installed)
   - `~/.gemini/GEMINI.md -> ~/.agentrc/AGENTS.md` (if Gemini is installed)
   - `~/.config/opencode/AGENTS.md -> ~/.agentrc/AGENTS.md` (if OpenCode is installed)
-- `skills/` - global skills, one directory per skill with a `SKILL.md`. Linked into `~/.claude/skills` one skill at a time by the claude topic's `install.sh`, never as a whole directory: `~/.claude/skills` must stay a real directory so other tools (gstack, Orca) can add their own skills beside these. Other agents that support the skills format can point at this directory.
+- `skills/` - global skills, one directory per skill with a `SKILL.md`. Linked into `~/.claude/skills` one skill at a time by the claude topic's `install.sh`, and automatically by its LaunchAgent when a skill is added or removed, never as a whole directory: `~/.claude/skills` must stay a real directory so other tools (gstack, Orca) can add their own skills beside these. Other agents that support the skills format can point at this directory.
   - `next-task` - work the next doto ticket end to end and hand off for review (`--ship` to merge or open a PR per the project's shipping policy)
   - `next` - alias for `next-task`, so `/next` works
   - `refine` - refine raw doto tasks against the code and the Rela brief, with a cross-model review before writing back

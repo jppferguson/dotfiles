@@ -10,39 +10,10 @@
 
 . $DOTFILES/src/functions/general
 
-CLAUDE_DIR="$HOME/.claude"
-DOTFILES_CLAUDE="$DOTFILES/src/topics/claude"
-AGENTRC="$DOTFILES/src/topics/agentrc.symlink"
-BACKUP_DIR="$CLAUDE_DIR/backups/$(date +%Y-%m-%d-%H%M%S)"
+# Defines CLAUDE_DIR, DOTFILES_CLAUDE, AGENTRC, BACKUP_DIR, link_item and link_assets
+. "$DOTFILES/src/topics/claude/link-assets.sh"
 
 mkdir -p "$CLAUDE_DIR"
-
-# Symlink a source into place, backing up any pre-existing real file/dir.
-link_item() {
-    local src="$1"
-    local dst="$2"
-
-    if [ ! -e "$src" ]; then
-        print_error "Source not found: $src"
-        return 1
-    fi
-
-    # Already correctly linked
-    if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
-        info "Already linked: $dst"
-        return 0
-    fi
-
-    # Back up a real (non-symlink) file or directory before replacing it
-    if [ -e "$dst" ] && [ ! -L "$dst" ]; then
-        mkdir -p "$BACKUP_DIR"
-        mv "$dst" "$BACKUP_DIR/"
-        info "Backed up $dst to $BACKUP_DIR/"
-    fi
-
-    ln -sfn "$src" "$dst"
-    print_success "Linked $dst -> $src"
-}
 
 # settings.json is a merge, not a symlink: src/topics/claude/settings.local.json
 # is a gitignored, per-machine overlay (PATH, worktree dirs, autoMode infra
@@ -72,7 +43,8 @@ merge_claude_settings() {
 }
 
 # Installs (or reloads) the LaunchAgent that keeps ~/.claude/settings.json
-# in sync whenever settings.json or settings.local.json changes.
+# in sync whenever settings.json or settings.local.json changes, and links
+# skills and hooks as they are added to or removed from the repo (agent-sync.sh).
 install_claude_settings_sync() {
     local plist_dst="$HOME/Library/LaunchAgents/com.jppferguson.claude-settings-sync.plist"
     local plist_tmp="$plist_dst.tmp"
@@ -105,20 +77,7 @@ install_claude_settings_sync || sync_status=1
 link_item "$DOTFILES_CLAUDE/statusline.sh" "$CLAUDE_DIR/statusline.sh"
 link_item "$DOTFILES_CLAUDE/agents"        "$CLAUDE_DIR/agents"
 
-# ~/.claude/hooks stays a real directory (machine-local hooks, e.g. herdr's,
-# live there too) - link each repo-tracked hook into it individually.
-mkdir -p "$CLAUDE_DIR/hooks"
-for hook in "$DOTFILES_CLAUDE"/hooks/*; do
-    link_item "$hook" "$CLAUDE_DIR/hooks/$(basename "$hook")"
-done
-
-# Shared cross-agent assets live in ~/.agentrc (itself a symlink into this repo).
-# ~/.claude/skills stays a real directory (other tools, e.g. gstack, install
-# their own skills there) - link each shared skill into it individually.
-mkdir -p "$CLAUDE_DIR/skills"
-for skill in "$AGENTRC"/skills/*/; do
-    link_item "${skill%/}" "$CLAUDE_DIR/skills/$(basename "$skill")"
-done
+link_assets repair
 
 link_item "$AGENTRC/AGENTS.md" "$CLAUDE_DIR/CLAUDE.md"
 

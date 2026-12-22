@@ -22,7 +22,7 @@
 # exits non-zero.
 #
 # Called from two places: install.sh at install time, and the
-# com.jppferguson.claude-settings-sync LaunchAgent (WatchPaths on both
+# com.jppferguson.claude-settings-sync LaunchAgent via agent-sync.sh (WatchPaths on both
 # source files) so editing either one takes effect within seconds with no
 # manual re-run - the closest equivalent to the old plain symlink now that
 # the content is split across a public and a local-only file.
