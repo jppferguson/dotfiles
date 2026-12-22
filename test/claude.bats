@@ -536,6 +536,27 @@ EOF
   [ -L "$HOME/.claude/skills/new-skill" ]
 }
 
+@test "agent-sync: a new skill alone leaves tool-added live settings in place" {
+  jq '.hooks.Stop = [{"matcher": "*", "hooks": []}]' "$HOME/.claude/settings.json" > "$BATS_TEST_TMPDIR/live.json"
+  cp "$BATS_TEST_TMPDIR/live.json" "$HOME/.claude/settings.json"
+  mkdir "$AGENTRC/skills/new-skill"
+
+  run bash "$TOPIC/agent-sync.sh"
+  [ "$status" -eq 0 ]
+  cmp "$BATS_TEST_TMPDIR/live.json" "$HOME/.claude/settings.json"
+  [ -L "$HOME/.claude/skills/new-skill" ]
+}
+
+@test "install and status: a trailing slash on DOTFILES does not change the links" {
+  DOTFILES="$DOTFILES/" run bash "$TOPIC/install.sh"
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$HOME/.claude/skills/some-skill")" = "$AGENTRC/skills/some-skill" ]
+  [ "$(readlink "$HOME/.claude/statusline.sh")" = "$TOPIC/statusline.sh" ]
+
+  DOTFILES="$DOTFILES/" run bash "$TOPIC/update.sh" status
+  [ "$status" -eq 0 ]
+}
+
 @test "agent-sync: still links skills, but exits non-zero, when the merge fails" {
   echo '{"model": ' > "$TOPIC/settings.json"
   mkdir "$AGENTRC/skills/new-skill"

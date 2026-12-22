@@ -15,6 +15,9 @@ if [ -z "${DOTFILES:-}" ]; then
     DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 fi
 
+# A trailing slash would put // in every link, which then never compares equal
+DOTFILES="${DOTFILES%/}"
+
 . "$DOTFILES/src/functions/general"
 
 CLAUDE_DIR="$HOME/.claude"

@@ -4,6 +4,9 @@
 # Usage: dot claude {status|diff|sync|backup}
 #
 
+# A trailing slash would put // in every expected target, so all links look wrong
+DOTFILES="${DOTFILES%/}"
+
 . $DOTFILES/src/functions/general
 
 RED='\033[0;31m'
