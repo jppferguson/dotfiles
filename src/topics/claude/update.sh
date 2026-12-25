@@ -50,6 +50,20 @@ expected_settings() {
     printf '%s' "$merged" | jq -S .
 }
 
+# True when the sources are merged and the live file only holds more hooks than
+# the merge wrote: Orca, herdr and iTerm add their own, which is not staleness
+only_hooks_added() {
+    local expected=$1 live=$2
+    printf '%s\n%s\n' "$expected" "$live" | jq -e -s --slurpfile last "$CLAUDE_DIR/.settings.last-merge.json" '
+        def hook_list: [(.hooks // {}) | to_entries[] | .key as $event | .value[]
+            | del(.hooks) as $group | .hooks[]? | [$event, $group, .]];
+        .[0] as $expected | .[1] as $live
+        | $last[0] == $expected
+          and ($live | del(.hooks)) == ($expected | del(.hooks))
+          and (($expected | hook_list) - ($live | hook_list) | length) == 0
+    ' > /dev/null 2>&1
+}
+
 show_settings_status() {
     local live expected
     if ! expected="$(expected_settings 2>/dev/null)"; then
@@ -65,6 +79,9 @@ show_settings_status() {
     elif ! live="$(jq -S . "$SETTINGS" 2>/dev/null)"; then
         echo -e "  ${RED}invalid${NC} $SETTINGS is not valid JSON"
         return 1
+    elif [ "$live" != "$expected" ] && only_hooks_added "$expected" "$live"; then
+        echo -e "  ${GREEN}ok${NC}      $SETTINGS (plus hooks added by other tools)"
+        return 0
     elif [ "$live" != "$expected" ]; then
         echo -e "  ${RED}stale merge${NC} $SETTINGS (differs from settings.json + settings.local.json)"
         return 1

@@ -5,7 +5,8 @@
 # notes) into ~/.claude/settings.json. Local wins on any key collision,
 # except under `hooks`: for each event the merged array is the public array
 # followed by the local array, so a machine adds hooks but can never drop a
-# public one (the Rela guard among them).
+# public one (the Rela guard among them). A hook repeated in the same event and
+# matcher, differing only in how HOME is spelt, is kept once.
 #
 # `merge-settings.sh --print` writes the merged JSON to stdout and touches
 # nothing; update.sh (status) and install.sh (backup check) use it so the
@@ -37,15 +38,50 @@ DST="$CLAUDE_DIR/settings.json"
 LAST_MERGE="$CLAUDE_DIR/.settings.last-merge.json"
 BACKUP_DIR="$CLAUDE_DIR/backups/$(date +%Y-%m-%d-%H%M%S)"
 
+# Hooks in one event and matcher that differ only in how HOME is spelt would each
+# run, so the first (the public one) is kept. spelt_out rewrites a command for
+# that comparison only. It follows the shell's quoting, and leaves anything with
+# a substitution, escape, comment or heredoc exactly as written.
+read -r -d '' DEDUPE_HOOKS <<'JQ' || true
+def home_variable: "\\$(\\{HOME\\}|HOME(?![A-Za-z0-9_]))";
+def plain_path: test("^/[A-Za-z0-9_./-]*$");
+def requoted: if plain_path then . else "'" + . + "'" end;
+def spelt_out:
+    if test("[\\\\#`]|\\$[(']|<<") then .
+    else
+        [scan("'[^']*'|\"[^\"]*\"|[^'\"]+|['\"]")]
+        | to_entries
+        | map(.key as $position | .value
+            | if length > 1 and startswith("\"") then
+                (.[1:-1] | gsub(home_variable; $ENV.HOME))
+                | if test("[$']") then "\"" + . + "\"" else requoted end
+              elif length > 1 and startswith("'") then .[1:-1] | requoted
+              elif $ENV.HOME | plain_path then
+                gsub(home_variable; $ENV.HOME)
+                | gsub((if $position == 0 then "(?<![^ \t])" else "(?<=[ \t])" end) + "~(?=/|[ \t]|$)"; $ENV.HOME)
+              else . end)
+        | join("")
+    end;
+def without_repeats:
+    reduce .[] as $entry ({seen: [], entries: []};
+        ($entry | del(.hooks)) as $group
+        | reduce ($entry.hooks // [])[] as $hook (.kept = [];
+            [$group, ($hook | if (.command | type) == "string" then .command |= spelt_out else . end)] as $identity
+            | if any(.seen[]; . == $identity) then . else .seen += [$identity] | .kept += [$hook] end)
+        | if (.kept | length) == 0 and ($entry.hooks // [] | length) > 0 then .
+          else .kept as $kept | .entries += [$entry | if has("hooks") then .hooks = $kept else . end] end)
+    | .entries;
+JQ
+
 print_merge() {
     if [ -f "$OVERLAY" ]; then
-        jq -s '
+        jq -s "$DEDUPE_HOOKS"'
             .[0] as $public | .[1] as $local
             | ($public * $local)
             | if ($public.hooks // {} | length) + ($local.hooks // {} | length) > 0 then
                 .hooks = (
                     (($public.hooks // {} | keys) + ($local.hooks // {} | keys) | unique)
-                    | map({key: ., value: (($public.hooks[.] // []) + ($local.hooks[.] // []))})
+                    | map({key: ., value: (($public.hooks[.] // []) + ($local.hooks[.] // []) | without_repeats)})
                     | from_entries
                 )
               else . end

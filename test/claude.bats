@@ -327,6 +327,101 @@ refute_contains () {
   [ "$(echo "$output" | jq -c '[.hooks.UserPromptSubmit[].hooks[].command]')" = '["rela-guard","local-prompt"]' ]
 }
 
+# merged_commands <public hooks JSON> <local hooks JSON>: the Stop commands after a merge
+merged_commands() {
+  jq -n --argjson hooks "$1" '{hooks: {Stop: [{matcher: "*", hooks: $hooks}]}}' > "$TOPIC/settings.json"
+  jq -n --argjson hooks "$2" '{hooks: {Stop: [{matcher: "*", hooks: $hooks}]}}' > "$TOPIC/settings.local.json"
+  bash "$TOPIC/merge-settings.sh" --print | jq -c '[.hooks.Stop[].hooks[].command]'
+}
+
+@test "merge: the same hook written with \$HOME, ~ and an absolute path yields one entry, the public one" {
+  local public='[{"type":"command","command":"bash \"$HOME/.claude/hooks/a.sh\""},{"type":"command","command":"bash ~/b.sh"}]'
+  local overlay
+  overlay="$(jq -nc --arg home "$HOME" --arg q "'" '[{type: "command", command: ("bash " + $q + $home + "/.claude/hooks/a.sh" + $q)},
+    {type: "command", command: "bash \"${HOME}/.claude/hooks/a.sh\""},
+    {type: "command", command: ("bash " + $home + "/b.sh")}]')"
+
+  run merged_commands "$public" "$overlay"
+  [ "$status" -eq 0 ]
+  [ "$output" = '["bash \"$HOME/.claude/hooks/a.sh\"","bash ~/b.sh"]' ]
+}
+
+@test "merge: hooks that differ in any way besides the spelling of HOME are all kept" {
+  local commands
+  # Single quotes and a quoted ~ are literal, so these are not the absolute path
+  commands="$(jq -nc --arg home "$HOME" --arg q "'" '["bash \"$HOME/a.sh\"", "bash \"$HOME/a.sh\" --flag", "sh \"$HOME/a.sh\"",
+    "bash " + $q + "$HOME/a.sh" + $q, "bash \"~/a.sh\"", "bash \"$HOMEDIR/a.sh\"", "bash  \"$HOME/a.sh\"",
+    "bash \"$HOME/a.sh $X\"", ("bash " + $q + $home + "/a.sh $X" + $q)] | map({type: "command", command: .})')"
+
+  run merged_commands "$commands" '[]'
+  [ "$status" -eq 0 ]
+  [ "$(echo "$output" | jq length)" -eq 9 ]
+
+  run merged_commands '[{"type":"command","command":"a","timeout":10}]' '[{"type":"command","command":"a","timeout":20},{"type":"command","command":"a"},{"type":"prompt","command":"a","timeout":10}]'
+  [ "$(echo "$output" | jq length)" -eq 4 ]
+}
+
+@test "merge: the same hook under another event or matcher is kept" {
+  echo '{"hooks": {"Stop": [{"matcher": "*", "hooks": [{"type": "command", "command": "a"}]}]}}' > "$TOPIC/settings.json"
+  echo '{"hooks": {"Stop": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "a"}]}, {"hooks": [{"type": "command", "command": "a"}]}, {"matcher": "*", "hooks": [{"type": "command", "command": "a"}]}], "SessionStart": [{"matcher": "*", "hooks": [{"type": "command", "command": "a"}]}]}}' > "$TOPIC/settings.local.json"
+
+  run bash "$TOPIC/merge-settings.sh" --print
+  [ "$status" -eq 0 ]
+  [ "$(echo "$output" | jq -c '[.hooks.Stop[].matcher]')" = '["*","Bash",null]' ]
+  [ "$(echo "$output" | jq '[.hooks.SessionStart[].hooks[]] | length')" -eq 1 ]
+}
+
+@test "merge: permissions and autoMode come out byte for byte as the plain merge gives them" {
+  jq -n '{permissions: {allow: ["Bash(a:*)", "Bash(a:*)"], deny: ["Read(~/x)", "Read($HOME/x)"]},
+    hooks: {Stop: [{matcher: "*", hooks: [{type: "command", command: "bash $HOME/a.sh"}]}]}}' > "$TOPIC/settings.json"
+  jq -n --arg home "$HOME" '{permissions: {ask: ["Bash(~/b)"], defaultMode: "auto"},
+    autoMode: {allow: ["$HOME and ~", "$HOME and ~"], soft_deny: [($home + "/y")], environment: ["~/z"]},
+    hooks: {Stop: [{matcher: "*", hooks: [{type: "command", command: ("bash " + $home + "/a.sh")}]}]}}' > "$TOPIC/settings.local.json"
+  jq -s '.[0] * .[1] | del(.hooks)' "$TOPIC/settings.json" "$TOPIC/settings.local.json" > "$BATS_TEST_TMPDIR/plain"
+
+  bash "$TOPIC/merge-settings.sh" --print > "$BATS_TEST_TMPDIR/merged"
+  jq 'del(.hooks)' "$BATS_TEST_TMPDIR/merged" | cmp - "$BATS_TEST_TMPDIR/plain"
+  [ "$(jq '[.hooks.Stop[].hooks[]] | length' "$BATS_TEST_TMPDIR/merged")" -eq 1 ]
+}
+
+# edit_live <jq filter>: changes the live settings.json the way another tool would
+edit_live() {
+  jq "$1" "$HOME/.claude/settings.json" > "$BATS_TEST_TMPDIR/live.json"
+  cp "$BATS_TEST_TMPDIR/live.json" "$HOME/.claude/settings.json"
+}
+
+@test "status: hooks another tool added to the live file are not a stale merge" {
+  echo '{"hooks": {"Stop": [{"matcher": "*", "hooks": [{"type": "command", "command": "ours"}]}]}}' > "$TOPIC/settings.json"
+  bash "$TOPIC/merge-settings.sh"
+  edit_live '.hooks.Stop[0].hooks += [{type: "command", command: "tool"}] | .hooks.PreCompact = [{hooks: [{type: "command", command: "tool"}]}]'
+
+  run bash "$TOPIC/update.sh" status
+  [ "$status" -eq 0 ]
+  assert_contains "ok      $HOME/.claude/settings.json (plus hooks added by other tools)"
+}
+
+@test "status: a live file that lost or changed a hook, or another key, is still a stale merge" {
+  echo '{"model": "opus", "hooks": {"Stop": [{"matcher": "*", "hooks": [{"type": "command", "command": "ours", "timeout": 10}]}]}}' > "$TOPIC/settings.json"
+  local change
+  for change in 'del(.hooks.Stop)' '.hooks.Stop[0].hooks[0].timeout = 99' '.hooks.Stop[0].matcher = "Bash"' '.model = "other"' '.permissions.allow = ["x"]'; do
+    bash "$TOPIC/merge-settings.sh"
+    edit_live "$change"
+    run bash "$TOPIC/update.sh" status
+    [ "$status" -eq 1 ]
+    assert_contains "stale merge"
+  done
+}
+
+@test "status: a hook removed from the sources but not yet merged is a stale merge" {
+  echo '{"hooks": {"Stop": [{"matcher": "*", "hooks": [{"type": "command", "command": "old"}]}]}}' > "$TOPIC/settings.json"
+  bash "$TOPIC/merge-settings.sh"
+  echo '{"hooks": {}}' > "$TOPIC/settings.json"
+
+  run bash "$TOPIC/update.sh" status
+  [ "$status" -eq 1 ]
+  assert_contains "stale merge"
+}
+
 @test "merge: non-hook keys still merge with local winning, and a local-only hook event survives" {
   echo '{"model": "opus", "env": {"A": "public", "C": "public"}, "hooks": {"PreToolUse": [{"matcher": "*", "hooks": []}]}}' > "$TOPIC/settings.json"
   echo '{"model": "sonnet", "env": {"A": "local"}, "hooks": {"Stop": [{"matcher": "*", "hooks": [{"type": "command", "command": "local-stop"}]}]}}' > "$TOPIC/settings.local.json"

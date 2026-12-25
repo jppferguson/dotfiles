@@ -106,10 +106,11 @@ settings need reverting by hand:
 
 - Claude settings hooks (each machine with a `src/topics/claude/settings.local.json`,
   MacBook Pro and Mac mini): hook arrays are now concatenated (public entries,
-  then local) rather than replaced. In the overlay, delete any hook entry that
-  duplicates a public one (`rela-guard.sh`, `session-start-title.sh`,
-  `user-prompt-title.sh`; quoting differs, so each would run twice). Keep
-  machine-only entries such as herdr and Orca. Then `dot claude sync`; the
+  then local) rather than replaced. A hook that repeats a public one in the same
+  event and matcher, differing only in how `$HOME` is spelt, is dropped by the
+  merge; delete from the overlay any other duplicate (a different timeout or
+  matcher keeps both). Keep machine-only entries such as herdr and Orca. Then
+  `dot claude sync`; the
   previous live file is backed up under `~/.claude/backups/`. Check:
   `jq '[.hooks.PreToolUse[].hooks[].command | select(test("rela-guard"))] | length' ~/.claude/settings.json`
   prints 1 and `dot claude status` is all ok.
