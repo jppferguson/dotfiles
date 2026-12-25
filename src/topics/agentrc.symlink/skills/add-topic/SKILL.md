@@ -87,10 +87,12 @@ The template's `link_item()` helper (in `src/topics/claude/link-assets.sh` and `
 6. Verify:
    - Symlinks: `readlink` the destination and confirm it points into the repo.
    - Shell files: `zsh -n` each file, then `zsh -ic 'print -l $path'` (or the alias/function) in a fresh shell to confirm the effect.
+   - Health check: run `dot doctor`. It is read-only and exits 1 on any `fail`. Fix every `fail` the topic caused (the `symlinks`, `installer-cruft`, `duplicate-targets`, `shellcheck-bats`, `completions` and `prune` lines are the ones a topic can affect) and report any other without fixing it.
 
-## Step 4: Wire it into the README
+## Step 4: Wire it into the README and AGENT_CONTEXT
 
-Add a one-line bullet to the "Key Topics Included" list in `README.md`, alphabetically placed, matching the existing style (`- **name** - short description`). Only add a dedicated section (like "AI Agent Configuration") if the topic has real nuance to explain beyond one line.
+- `README.md`: the "Topics" section lists only the topics that need a word of explanation. If this one has real nuance, add one bullet in the existing style (`- **name** - short description`), alphabetically placed. A plain `path.zsh` or aliases topic needs none. Only add a dedicated section (like "AI Agent Configuration") when one bullet cannot cover it.
+- `AGENT_CONTEXT.md`: under "Topic contract", the "Topics do not have to supply both scripts" bullets name topics by which scripts they ship. Add a topic with an `install.sh` to the install-only list, or to the paired list if it also has an `update.sh`. Add it to "Key Topics" only if it is central to the setup.
 
 ## Rules
 
