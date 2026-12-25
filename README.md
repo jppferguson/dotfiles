@@ -121,6 +121,7 @@ Every directory under `src/topics/` is a topic: run `ls src/topics` for the full
 
 - **atuin** - Shell history search and sync; log in with the existing key on each machine (see the [New Mac runbook](docs/machine-checklist.md#new-mac))
 - **docker** - Adds OrbStack CLI tools (docker, orb) to PATH and its completions to `fpath`
+- **fzf** - fzf (Ctrl-T for files, Alt-C for folders), fd behind it, and zoxide as `z`; atuin keeps Ctrl-R
 - **homebrew** - Package management via Brewfile; put apps that only belong on one machine in a gitignored `src/topics/homebrew/Brewfile.local` (same syntax), which `dot install homebrew`, `src/script/update` and `dot update` (via a topgrade command) apply after the shared Brewfile
 - **macos** - macOS system defaults (YAML-based configuration in `src/topics/macos/defaults/`, per-machine overrides in a gitignored `defaults-local/`) and an optional one-off `first-run.sh`
 - **mise** - Version manager for Node.js, Ruby and other tools: global pins and npm CLIs in `.config/mise/config.toml.symlink`, and `dot install mise` to install mise and the pinned tools

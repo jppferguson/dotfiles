@@ -52,7 +52,7 @@ the next time one is done.
    This must come before `private-backup`.
 8. The remaining installers, once each (or `src/script/install` to be offered
    every one): `dot install ssh`, `dot install mise`, `dot install prezto`,
-   `dot install z`, `dot install fonts`, `dot install duti`,
+   `dot install fzf`, `dot install fonts`, `dot install duti`,
    `dot install hammerspoon`, `dot install vs-code`, `dot install herdr`,
    `dot install atuin`, `dot install claude`, `dot install rela` (only where Hermes
    runs), `dot install temp-sweeper`, `dot install private-backup` and
@@ -114,6 +114,12 @@ settings need reverting by hand:
   previous live file is backed up under `~/.claude/backups/`. Check:
   `jq '[.hooks.PreToolUse[].hooks[].command | select(test("rela-guard"))] | length' ~/.claude/settings.json`
   prints 1 and `dot claude status` is all ok.
+- fzf and zoxide (each machine that already runs these dotfiles, once): run
+  `brew install fzf fd zoxide` before this change reaches it, so `z` never goes
+  missing. In a new shell, `zoxide import zsh-z` copies the old folder history
+  from `~/.z` (add `--merge` if zoxide already has entries). Keep `~/.z` and
+  `~/.zprezto-contrib/zsh-z`: going back is reverting the commit and
+  `exec zsh`.
 - Zsh completions (each machine, once, after this change reaches it): delete
   the cached completion dump so compinit rebuilds it with Homebrew's
   completions: `rm -f ~/.zcompdump* "${XDG_CACHE_HOME:-$HOME/.cache}"/prezto/zcompdump*`.

@@ -20,6 +20,11 @@ brew 'topgrade'
 # Shell history synced across machines (config in the atuin topic)
 brew 'atuin'
 
+# Fuzzy finder, the file lister behind it, and folder jumping (fzf topic)
+brew 'fzf'
+brew 'fd'
+brew 'zoxide'
+
 # Package management
 brew 'mise'
 # Pythons that mise builds from source link against it for hashlib's blake2; without it listed here

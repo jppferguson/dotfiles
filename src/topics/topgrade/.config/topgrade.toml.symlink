@@ -64,11 +64,10 @@ last = ["system"]
 autoremove = true
 
 [git]
-# zsh-z: cloned by the z topic's install.sh, with nothing else to update it.
 # Repos that only belong on one machine go in an untracked
 # ~/.config/topgrade.d/local.toml under its own [git] repos; topgrade adds
 # them to this list.
-repos = ["~/.dotfiles", "~/.zprezto-contrib/zsh-z"]
+repos = ["~/.dotfiles"]
 pull_predefined = false
 
 [containers]
