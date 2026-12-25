@@ -83,7 +83,7 @@ hook_input() {
 
 make_worktree() {
   git -C "$WORK/client" init -q
-  git -C "$WORK/client" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+  git -C "$WORK/client" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q --allow-empty -m init
   git -C "$WORK/client" worktree add -q "$WORK/client-wt" -b wt
   mkdir -p "$WORK/client-wt/src"
 }
@@ -104,7 +104,7 @@ make_worktree() {
   [ "$status" -eq 1 ]
 
   git -C "$WORK/open" init -q
-  git -C "$WORK/open" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+  git -C "$WORK/open" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q --allow-empty -m init
   git -C "$WORK/open" worktree add -q "$WORK/open-wt" -b wt
   cd "$WORK/open-wt"
   STUB_GUARD_EXIT=70 run codex

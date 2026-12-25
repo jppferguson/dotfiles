@@ -12,7 +12,7 @@ setup() {
   PROJECT="$(cd "$BATS_TEST_TMPDIR/project" && pwd -P)"
   cd "$PROJECT"
   git init -q
-  git -c user.name=test -c user.email=test@example.com commit -q --allow-empty -m init
+  git -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -q --allow-empty -m init
 
   cat > "$BATS_TEST_TMPDIR/editor" <<'STUB'
 #!/bin/sh

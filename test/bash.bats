@@ -85,7 +85,7 @@ stub() {
   git init -q -b main "$BATS_TEST_TMPDIR/repo"
   echo tracked > "$BATS_TEST_TMPDIR/repo/file.txt"
   git -C "$BATS_TEST_TMPDIR/repo" add file.txt
-  git -C "$BATS_TEST_TMPDIR/repo" -c user.name=test -c user.email=test@example.com commit -q -m init
+  git -C "$BATS_TEST_TMPDIR/repo" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -q -m init
   cd "$BATS_TEST_TMPDIR/repo"
   helper gitexport "$BATS_TEST_TMPDIR/out"
   [ "$status" -eq 0 ]
