@@ -40,8 +40,9 @@ BACKUP_DIR="$CLAUDE_DIR/backups/$(date +%Y-%m-%d-%H%M%S)"
 
 # Hooks in one event and matcher that differ only in how HOME is spelt would each
 # run, so the first (the public one) is kept. spelt_out rewrites a command for
-# that comparison only. It follows the shell's quoting, and leaves anything with
-# a substitution, escape, comment or heredoc exactly as written.
+# that comparison only. It follows the shell's quoting (a ~ touching a quote stays
+# a ~), and leaves anything with a substitution, escape, comment or heredoc exactly
+# as written. A hook with args runs without a shell, so it is never rewritten.
 read -r -d '' DEDUPE_HOOKS <<'JQ' || true
 def home_variable: "\\$(\\{HOME\\}|HOME(?![A-Za-z0-9_]))";
 def plain_path: test("^/[A-Za-z0-9_./-]*$");
@@ -49,7 +50,8 @@ def requoted: if plain_path then . else "'" + . + "'" end;
 def spelt_out:
     if test("[\\\\#`]|\\$[(']|<<") then .
     else
-        [scan("'[^']*'|\"[^\"]*\"|[^'\"]+|['\"]")]
+        [scan("'[^']*'|\"[^\"]*\"|[^'\"]+|['\"]")] as $chunks
+        | $chunks
         | to_entries
         | map(.key as $position | .value
             | if length > 1 and startswith("\"") then
@@ -58,7 +60,8 @@ def spelt_out:
               elif length > 1 and startswith("'") then .[1:-1] | requoted
               elif $ENV.HOME | plain_path then
                 gsub(home_variable; $ENV.HOME)
-                | gsub((if $position == 0 then "(?<![^ \t])" else "(?<=[ \t])" end) + "~(?=/|[ \t]|$)"; $ENV.HOME)
+                | gsub((if $position == 0 then "(?<![^ \t])" else "(?<=[ \t])" end)
+                    + "~(?=/|[ \t]" + (if $position == ($chunks | length) - 1 then "|$" else "" end) + ")"; $ENV.HOME)
               else . end)
         | join("")
     end;
@@ -66,7 +69,7 @@ def without_repeats:
     reduce .[] as $entry ({seen: [], entries: []};
         ($entry | del(.hooks)) as $group
         | reduce ($entry.hooks // [])[] as $hook (.kept = [];
-            [$group, ($hook | if (.command | type) == "string" then .command |= spelt_out else . end)] as $identity
+            [$group, ($hook | if (.command | type) == "string" and (has("args") | not) then .command |= spelt_out else . end)] as $identity
             | if any(.seen[]; . == $identity) then . else .seen += [$identity] | .kept += [$hook] end)
         | if (.kept | length) == 0 and ($entry.hooks // [] | length) > 0 then .
           else .kept as $kept | .entries += [$entry | if has("hooks") then .hooks = $kept else . end] end)

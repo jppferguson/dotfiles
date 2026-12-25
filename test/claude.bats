@@ -361,6 +361,24 @@ merged_commands() {
   [ "$(echo "$output" | jq length)" -eq 4 ]
 }
 
+@test "merge: a hook with args runs without a shell, so its command is compared as written" {
+  local overlay
+  overlay="$(jq -nc --arg home "$HOME" '[{type: "command", command: ($home + "/guard"), args: []}, {type: "command", command: "$HOME/guard", args: []}]')"
+
+  run merged_commands '[{"type":"command","command":"$HOME/guard","args":[]}]' "$overlay"
+  [ "$status" -eq 0 ]
+  [ "$output" = "[\"\$HOME/guard\",\"$HOME/guard\"]" ]
+}
+
+@test "merge: a ~ touching a quote is not HOME, so that hook is kept beside the absolute one" {
+  local public
+  public="$(jq -nc --arg home "$HOME" '[{type: "command", command: ("guard " + $home + "/x")}, {type: "command", command: ("guard " + $home)}]')"
+
+  run merged_commands "$public" '[{"type":"command","command":"guard ~\"/x\""},{"type":"command","command":"guard ~\"\"/x"},{"type":"command","command":"guard ~"}]'
+  [ "$status" -eq 0 ]
+  [ "$(echo "$output" | jq length)" -eq 4 ]
+}
+
 @test "merge: the same hook under another event or matcher is kept" {
   echo '{"hooks": {"Stop": [{"matcher": "*", "hooks": [{"type": "command", "command": "a"}]}]}}' > "$TOPIC/settings.json"
   echo '{"hooks": {"Stop": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "a"}]}, {"hooks": [{"type": "command", "command": "a"}]}, {"matcher": "*", "hooks": [{"type": "command", "command": "a"}]}], "SessionStart": [{"matcher": "*", "hooks": [{"type": "command", "command": "a"}]}]}}' > "$TOPIC/settings.local.json"
