@@ -666,6 +666,44 @@ EOF
   [ "$(wc -l < "$JQ_CALLS" | tr -d ' ')" -eq 1 ]
 }
 
+@test "statusline: stdin rates are merged into a stale usage cache in that one jq call" {
+  statusline_setup
+  printf '%s\n' '{"five_hour":{"utilization":1,"resets_at":null},"extra_usage":{"is_enabled":true,"utilization":25,"used_credits":500,"monthly_limit":2000},"other":"kept"}' > "$CLAUDE_STATUSLINE_USAGE_CACHE"
+  touch -t 202001010000 "$CLAUDE_STATUSLINE_USAGE_CACHE"
+  JQ_CALLS="$BATS_TEST_TMPDIR/jq-calls"
+  export JQ_CALLS REAL_JQ
+  : > "$JQ_CALLS"
+  cat > "$STUBBIN/jq" <<'EOF'
+#!/usr/bin/env bash
+echo call >> "$JQ_CALLS"
+exec "$REAL_JQ" "$@"
+EOF
+  chmod +x "$STUBBIN/jq"
+  run render "$statusline_full_payload"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"\$5.00"* ]]
+  [ "$(wc -l < "$JQ_CALLS" | tr -d ' ')" -eq 1 ]
+  run "$REAL_JQ" -r '[.five_hour.utilization, .five_hour.resets_at, .seven_day.utilization, .extra_usage.used_credits, .other] | join(" ")' "$CLAUDE_STATUSLINE_USAGE_CACHE"
+  [ "$output" = "37.5 2025-12-06T11:20:00Z 62 500 kept" ]
+}
+
+@test "statusline: stdin rates leave a fresh usage cache untouched" {
+  statusline_setup
+  cp "$FIXTURES/usage-cache.json" "$CLAUDE_STATUSLINE_USAGE_CACHE"
+  run render "$statusline_full_payload"
+  [ "$status" -eq 0 ]
+  cmp "$FIXTURES/usage-cache.json" "$CLAUDE_STATUSLINE_USAGE_CACHE"
+}
+
+@test "statusline: stdin rates replace a usage cache that is not a JSON object" {
+  statusline_setup
+  printf 'not json\n' > "$CLAUDE_STATUSLINE_USAGE_CACHE"
+  touch -t 202001010000 "$CLAUDE_STATUSLINE_USAGE_CACHE"
+  run render "$statusline_full_payload"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r .seven_day.utilization "$CLAUDE_STATUSLINE_USAGE_CACHE")" = 62 ]
+}
+
 @test "statusline: a full payload renders exactly as before the single-parse change" {
   statusline_setup
   run render "$statusline_full_payload"

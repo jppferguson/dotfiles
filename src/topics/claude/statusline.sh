@@ -108,11 +108,35 @@ iso_to_epoch() {
     return 1
 }
 
+# ── Usage cache ─────────────────────────────────────────
+# The default cache is per user, never shared in /tmp. A failed refresh leaves
+# the last good data alone and drops a marker, so the next renders within
+# cache_max_age skip the API (a timed-out call costs seconds on every render).
+if [ -n "$CLAUDE_STATUSLINE_USAGE_CACHE" ]; then
+    cache_file="$CLAUDE_STATUSLINE_USAGE_CACHE"
+    cache_dir_is_default=false
+else
+    cache_file="${XDG_CACHE_HOME:-$HOME/.cache}/claude/statusline-usage-cache.json"
+    cache_dir_is_default=true
+fi
+fail_marker="${cache_file}.failed"
+cache_max_age=60
+
+# Seconds since a file was last modified; prints nothing when it cannot be read.
+file_age() {
+    local mtime
+    mtime=$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null)
+    [ -n "$mtime" ] && printf "%s" $(( $(date +%s) - mtime ))
+}
+
 # ── Extract JSON data ───────────────────────────────────
-# One jq call reads every stdin field. Its output is a line of @sh-quoted
-# assignments, so a cwd with spaces, quotes or $(...) is data, never code.
-# Anything jq cannot read (no jq, malformed JSON) leaves these defaults and the
-# layout still renders, with nothing on stderr.
+# One jq call reads every stdin field and, so that a render with stdin rate
+# limits needs no more, the usage cache too: it merges the new limits in and
+# returns the extra_usage fields. Its output is a line of @sh-quoted assignments,
+# so a cwd with spaces, quotes or $(...) is data, never code. Anything jq cannot
+# read (no jq, malformed JSON) leaves these defaults and the layout still
+# renders, with nothing on stderr. Only settings.json and the API fallback cost
+# further calls.
 model_name="Claude"
 size=200000
 input_tokens=0
@@ -125,12 +149,42 @@ stdin_five_pct=""
 five_hour_reset_epoch=""
 stdin_seven_pct=""
 seven_day_reset_epoch=""
+merged_cache=""
 
 have_jq=true
 command -v jq >/dev/null 2>&1 || have_jq=false
 
 if $have_jq; then
-    parsed=$(printf '%s' "$input" | jq -r '@sh "model_name=\(.model.display_name // "Claude" | tostring)
+    cache_source=/dev/null
+    [ -f "$cache_file" ] && [ -r "$cache_file" ] && cache_source="$cache_file"
+    cache_stale=true
+    cache_age=$(file_age "$cache_file")
+    [ -n "$cache_age" ] && [ "$cache_age" -lt "$cache_max_age" ] && cache_stale=false
+
+    parsed=$(printf '%s' "$input" | jq -r --rawfile cached "$cache_source" --argjson stale "$cache_stale" '
+        def window($w; $old):
+            if ($w.used_percentage // null) == null then $old
+            else ($old // {}) + {
+                utilization: $w.used_percentage,
+                utilization_precise: $w.used_percentage,
+                resets_at: (if ($w.resets_at // null) == null then ($old.resets_at // null)
+                            else ($w.resets_at | floor | todate) end)
+            } end;
+        (first($cached | fromjson? | objects) // {}) as $base
+        | (if $stale and (.rate_limits.five_hour.used_percentage // "") != "" then
+               try (.rate_limits as $r | $base
+                    | .five_hour = window($r.five_hour; $base.five_hour)
+                    | .seven_day = window($r.seven_day; $base.seven_day)) catch null
+           else null end) as $merged
+        | (try (($merged // $base).extra_usage // {}
+                | {enabled: (.is_enabled // false), pct: (.utilization // 0),
+                   used: (.used_credits // 0), limit: (.monthly_limit // 0)}) catch {}) as $extra
+        | @sh "merged_cache=\($merged // "" | if type == "object" then tojson else . end)
+        uf_extra_enabled=\($extra.enabled // false | tostring)
+        uf_extra_pct=\($extra.pct // 0 | tostring)
+        uf_extra_used=\($extra.used // 0 | tostring)
+        uf_extra_limit=\($extra.limit // 0 | tostring)
+        model_name=\(.model.display_name // "Claude" | tostring)
         size=\(.context_window.context_window_size // 200000 | tostring)
         input_tokens=\(.context_window.current_usage.input_tokens // 0 | tostring)
         cache_create=\(.context_window.current_usage.cache_creation_input_tokens // 0 | tostring)
@@ -274,26 +328,6 @@ if [ -n "$stdin_five_pct" ]; then
 fi
 
 # ── Fallback: API call (cached) ────────────────────────
-# The default cache is per user, never shared in /tmp. A failed refresh leaves
-# the last good data alone and drops a marker, so the next renders within
-# cache_max_age skip the API (a timed-out call costs seconds on every render).
-if [ -n "$CLAUDE_STATUSLINE_USAGE_CACHE" ]; then
-    cache_file="$CLAUDE_STATUSLINE_USAGE_CACHE"
-    cache_dir_is_default=false
-else
-    cache_file="${XDG_CACHE_HOME:-$HOME/.cache}/claude/statusline-usage-cache.json"
-    cache_dir_is_default=true
-fi
-fail_marker="${cache_file}.failed"
-cache_max_age=60
-
-# Seconds since a file was last modified; prints nothing when it cannot be read.
-file_age() {
-    local mtime
-    mtime=$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null)
-    [ -n "$mtime" ] && printf "%s" $(( $(date +%s) - mtime ))
-}
-
 prepare_cache_dir() {
     local dir="${cache_file%/*}"
     [ "$dir" = "$cache_file" ] && return 0
@@ -320,32 +354,15 @@ parse_usage_data() {
 }
 
 # When Claude Code passes the rate limits on stdin, the API path never runs and the
-# cache would go stale. Merge the stdin numbers into it (at most once a minute) so
+# cache would go stale. Saves the merge made above (at most once a minute) so
 # other readers, such as personal-os scripts/claude-usage.mjs, keep fresh numbers.
 # Only five_hour and seven_day are replaced; extra_usage and the rest are kept.
 persist_stdin_rates() {
-    local age existing merged tmp
-    age=$(file_age "$cache_file")
-    [ -n "$age" ] && [ "$age" -lt "$cache_max_age" ] && return 0
-    existing=$(cat "$cache_file" 2>/dev/null)
-    printf '%s' "$existing" | jq -e 'type == "object"' >/dev/null 2>&1 || existing='{}'
-    merged=$(printf '%s' "$input" | jq -c --argjson base "$existing" '
-        def window($w; $old):
-            if ($w.used_percentage // null) == null then $old
-            else ($old // {}) + {
-                utilization: $w.used_percentage,
-                utilization_precise: $w.used_percentage,
-                resets_at: (if ($w.resets_at // null) == null then ($old.resets_at // null)
-                            else ($w.resets_at | floor | todate) end)
-            } end;
-        .rate_limits as $r
-        | $base
-        | .five_hour = window($r.five_hour; $base.five_hour)
-        | .seven_day = window($r.seven_day; $base.seven_day)' 2>/dev/null) || return 0
-    [ -n "$merged" ] || return 0
+    local tmp
+    [ -n "$merged_cache" ] || return 0
     prepare_cache_dir
     tmp="${cache_file}.tmp.$$"
-    (umask 077; printf '%s\n' "$merged" > "$tmp") && mv -f "$tmp" "$cache_file" 2>/dev/null
+    (umask 077; printf '%s\n' "$merged_cache" > "$tmp") && mv -f "$tmp" "$cache_file" 2>/dev/null
     rm -f "$tmp" 2>/dev/null
     return 0
 }
@@ -424,16 +441,15 @@ if $have_jq; then
     else
         persist_stdin_rates
         [ -f "$cache_file" ] && usage_data=$(cat "$cache_file" 2>/dev/null)
+        extra_enabled="${uf_extra_enabled:-false}"
     fi
 
-    if [ -n "$usage_data" ] && parse_usage_data; then
+    if ! $has_stdin_rates && [ -n "$usage_data" ] && parse_usage_data; then
         extra_enabled="$uf_extra_enabled"
-        if ! $has_stdin_rates; then
-            five_hour_pct=$(printf "%.0f" "$uf_five_pct" 2>/dev/null)
-            five_hour_reset_epoch=$(iso_to_epoch "$uf_five_reset")
-            seven_day_pct=$(printf "%.0f" "$uf_seven_pct" 2>/dev/null)
-            seven_day_reset_epoch=$(iso_to_epoch "$uf_seven_reset")
-        fi
+        five_hour_pct=$(printf "%.0f" "$uf_five_pct" 2>/dev/null)
+        five_hour_reset_epoch=$(iso_to_epoch "$uf_five_reset")
+        seven_day_pct=$(printf "%.0f" "$uf_seven_pct" 2>/dev/null)
+        seven_day_reset_epoch=$(iso_to_epoch "$uf_seven_reset")
     fi
 fi
 
