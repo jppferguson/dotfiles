@@ -106,8 +106,11 @@ show_status() {
     for pair in "${LINKS[@]}"; do
         local dst="${pair%%|*}"
         local src="${pair##*|}"
-        if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
+        if links_to "$dst" "$src"; then
             echo -e "  ${GREEN}ok${NC}      $dst"
+        elif [ -L "$dst" ]; then
+            echo -e "  ${RED}drift${NC}   $dst (points at $(readlink "$dst"))"
+            broken=1
         elif [ -e "$dst" ]; then
             echo -e "  ${RED}drift${NC}   $dst (real file, not a symlink)"
             broken=1
@@ -156,7 +159,7 @@ show_diff() {
         dst="${pair%%|*}"
         src="${pair##*|}"
         if [ -L "$dst" ]; then
-            [ "$(readlink "$dst")" = "$src" ] || echo "$dst points to $(readlink "$dst"), expected $src"
+            links_to "$dst" "$src" || echo "$dst points to $(readlink "$dst"), expected $src"
         elif [ -e "$dst" ]; then
             echo "$dst is a real file, expected a link to $src"
         else

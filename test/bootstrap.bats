@@ -131,6 +131,24 @@ setup() {
   [ "$(readlink "$dst")" = "$src" ]
 }
 
+@test "link_file(): a link reaching src through a double slash is left alone without prompting" {
+  local src="$BATS_TEST_TMPDIR/src/name.symlink"
+  mkdir -p "${src%/*}"
+  echo content > "$src"
+  ln -s "$BATS_TEST_TMPDIR//src/name.symlink" "$HOME/.name"
+  overwrite_all=false backup_all=false skip_all=false
+
+  run link_file "$src" "$HOME/.name" < /dev/null
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"already linked"* ]]
+}
+
+@test "zshrc: the default DOTFILES has no trailing slash" {
+  local zshrc="${BOOTSTRAP%/script/bootstrap}/topics/zsh/zshrc.symlink"
+  run env -u DOTFILES bash -c 'eval "$(sed -n "/^# add default/,/^fi/p" "$1")"; echo "$DOTFILES"' _ "$zshrc"
+  [ "$output" = "$HOME/.dotfiles" ]
+}
+
 @test "bootstrap: aborts before creating anything when HOME is unset, empty, relative or missing" {
   cd "$BATS_TEST_TMPDIR"
   local bad_home

@@ -36,7 +36,7 @@ link_item() {
     fi
 
     # Already correctly linked
-    if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
+    if links_to "$dst" "$src"; then
         info "Already linked: $dst"
         return 0
     fi
@@ -55,7 +55,8 @@ link_item() {
 # True for a symlink whose target is one of the repo's skills or hooks
 is_repo_link() {
     [ -L "$1" ] || return 1
-    case "$(readlink "$1")" in
+    # A link made through a DOTFILES with a trailing slash holds //
+    case "$(readlink "$1" | tr -s /)" in
         "$AGENTRC"/skills/*|"$DOTFILES_CLAUDE"/hooks/*) return 0 ;;
         *) return 1 ;;
     esac
@@ -68,7 +69,7 @@ link_asset() {
 
     if [ "$mode" != repair ]; then
         # Silent when there is nothing to do, so the agent's log only shows changes
-        [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ] && return 0
+        links_to "$dst" "$src" && return 0
         if { [ -e "$dst" ] || [ -L "$dst" ]; } && ! is_repo_link "$dst"; then
             echo "Left $dst alone: not a link into this repo ('dot claude sync' replaces it)"
             return 0

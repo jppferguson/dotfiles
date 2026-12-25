@@ -90,7 +90,7 @@ check_symlinks () {
       if [ ! -e "$dst" ]
       then
         problems+=("fail:dangling link $dst -> $target")
-      elif [ "$target" != "$src" ]
+      elif ! links_to "$dst" "$src"
       then
         problems+=("warn:$dst points at $target, not $src")
       fi

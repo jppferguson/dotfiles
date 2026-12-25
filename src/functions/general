@@ -226,6 +226,12 @@ prune_dead_links () {
   fi
 }
 
+# links_to <link> <target>: true when the link reaches the same file as target.
+# Comparing readlink text would call a link holding // or a relative path wrong.
+links_to () {
+  [ -L "$1" ] && [ "$1" -ef "$2" ]
+}
+
 # Maps a *.symlink file under $DOTFILES_TOPIC_ROOT to its $HOME destination.
 # Shared by bootstrap (linking) and unlink_dotfiles (reversing).
 symlink_destination () {

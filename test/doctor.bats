@@ -75,6 +75,18 @@ snapshot() {
   [[ "$output" == *"dangling link $FX_HOME/.name"* ]]
 }
 
+@test "doctor: a link holding a double slash counts as linked, one to another file does not" {
+  add_linked topicone name
+  ln -sfn "$FX_DOTFILES//src/topics/topicone/name.symlink" "$FX_HOME/.name"
+  doctor
+  [[ "$output" == *"ok   symlinks"* ]]
+
+  echo other > "$FX_HOME/other"
+  ln -sfn "$FX_HOME/other" "$FX_HOME/.name"
+  doctor
+  [[ "$output" == *"$FX_HOME/.name points at $FX_HOME/other"* ]]
+}
+
 @test "doctor: a real file where a symlink is expected fails" {
   add_linked topicone name
   rm "$FX_HOME/.name"

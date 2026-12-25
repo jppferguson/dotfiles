@@ -547,6 +547,47 @@ EOF
   [ -L "$HOME/.claude/skills/new-skill" ]
 }
 
+# Links made while zshrc exported DOTFILES with a trailing slash hold a //
+relink_with_double_slash() {
+  local link target
+  for link in "$@"; do
+    target="$(readlink "$link")"
+    ln -sfn "${target/\/src\////src/}" "$link"
+    [[ "$(readlink "$link")" == *//src/* ]] || return 1
+  done
+}
+
+@test "status and diff: links holding a double slash are fine" {
+  relink_with_double_slash "$HOME/.claude/statusline.sh" "$HOME/.claude/agents" "$HOME/.claude/CLAUDE.md" "$HOME/.claude/skills/some-skill"
+
+  run bash "$TOPIC/update.sh" status
+  [ "$status" -eq 0 ]
+  refute_contains drift
+
+  run bash "$TOPIC/update.sh" diff
+  [ "$status" -eq 0 ]
+  refute_contains "points to"
+}
+
+@test "status: a link that points somewhere else is still reported, with its target" {
+  touch "$BATS_TEST_TMPDIR/elsewhere"
+  ln -sfn "$BATS_TEST_TMPDIR/elsewhere" "$HOME/.claude/statusline.sh"
+
+  run bash "$TOPIC/update.sh" status
+  [ "$status" -eq 1 ]
+  assert_contains "$HOME/.claude/statusline.sh (points at $BATS_TEST_TMPDIR/elsewhere)"
+}
+
+@test "link-assets: treats a double-slash link as its own, keeping it and removing a stale one" {
+  relink_with_double_slash "$HOME/.claude/skills/some-skill"
+  ln -s "$DOTFILES//src/topics/agentrc.symlink/skills/gone" "$HOME/.claude/skills/gone"
+
+  run bash "$TOPIC/link-assets.sh"
+  [ "$status" -eq 0 ]
+  refute_contains "Left $HOME/.claude/skills/some-skill alone"
+  [ ! -L "$HOME/.claude/skills/gone" ]
+}
+
 @test "install and status: a trailing slash on DOTFILES does not change the links" {
   DOTFILES="$DOTFILES/" run bash "$TOPIC/install.sh"
   [ "$status" -eq 0 ]

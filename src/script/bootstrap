@@ -104,7 +104,7 @@ link_file () {
   local overwrite='' backup='' skip=''
   local action=
 
-  if [ -L "$dst" ] && [ "$(readlink "$dst")" == "$src" ]
+  if links_to "$dst" "$src"
   then
     print_success "already linked $dst"
     return

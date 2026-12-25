@@ -12,7 +12,7 @@ fi
 # add default $DOTFILES
 if [[ ! $DOTFILES ]]
 then
-  DOTFILES="${HOME}/.dotfiles/"
+  DOTFILES="${HOME}/.dotfiles"
 fi
 # shellcheck source=$DOTFILES/src/functions/general
 . $DOTFILES/src/functions/common
