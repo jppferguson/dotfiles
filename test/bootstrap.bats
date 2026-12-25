@@ -10,6 +10,8 @@ BOOTSTRAP="$(cd "$BATS_TEST_DIRNAME/.." && pwd)/src/script/bootstrap"
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir -p "$HOME"
+  # bootstrap loads its functions from $DOTFILES, which a login shell points at the installed checkout, not this one
+  export DOTFILES="${BOOTSTRAP%/src/script/bootstrap}"
   . "$BOOTSTRAP"
 }
 
