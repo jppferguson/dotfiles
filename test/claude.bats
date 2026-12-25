@@ -374,9 +374,43 @@ merged_commands() {
   local public
   public="$(jq -nc --arg home "$HOME" '[{type: "command", command: ("guard " + $home + "/x")}, {type: "command", command: ("guard " + $home)}]')"
 
-  run merged_commands "$public" '[{"type":"command","command":"guard ~\"/x\""},{"type":"command","command":"guard ~\"\"/x"},{"type":"command","command":"guard ~"}]'
+  run merged_commands "$public" '[{"type":"command","command":"guard ~\"/x\""},{"type":"command","command":"guard ~\"\"/x"}]'
   [ "$status" -eq 0 ]
   [ "$(echo "$output" | jq length)" -eq 4 ]
+}
+
+# kept_apart <command> <command>: fails when the merge treats the two as one hook
+kept_apart() {
+  [ "$(merged_commands "$(jq -nc --arg c "$1" '[{type: "command", command: $c}]')" "$(jq -nc --arg c "$2" '[{type: "command", command: $c}]')" | jq length)" -eq 2 ] ||
+    { echo "merged into one: $1 | $2"; return 1; }
+}
+
+# Each pair does something different in bash 3.2, however alike it looks
+@test "merge: a command that is more than plain words is compared as written" {
+  kept_apart $'true\n~/x' $'true\n~"/x"'
+  kept_apart 'true;~/x' 'true;~"/x"'
+  kept_apart 'true|~/x' 'true|~"/x"'
+  kept_apart 'p ${U:-~/x}' 'p ${U:-~"/x"}'
+  kept_apart 'p ${U:- ~/x}' "p \${U:- $HOME/x}"
+  kept_apart 'p $/x' 'p $"/x"'
+  kept_apart 'p $$HOME' 'p $"$HOME"'
+  kept_apart 'p $HOMEé/x' 'p "$HOME"é/x'
+  kept_apart 'p "$HOME/x' 'p $HOME/x'
+  kept_apart 'p a"/x' 'p a/x'
+  kept_apart 'time /x' '"time" /x'
+  kept_apart $'p $HOME/x\n' "p $HOME/x"
+  kept_apart 'p $HOME/* ' "p '$HOME/*' "
+}
+
+@test "merge: with a space in HOME only the spellings that keep it one word are the same hook" {
+  export HOME="$BATS_TEST_TMPDIR/two words"
+  mkdir -p "$HOME"
+  local overlay
+  overlay="$(jq -nc --arg home "$HOME" --arg q "'" '["~/x", "\"$HOME\"/x", "\"${HOME}/x\"", ($q + $home + "/x" + $q), "$HOME/x", ($home + "/x"), "~\"/x\""] | map({type: "command", command: .})')"
+
+  run merged_commands '[{"type":"command","command":"\"$HOME/x\""}]' "$overlay"
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(jq -nc --arg home "$HOME" '["\"$HOME/x\"", "$HOME/x", ($home + "/x"), "~\"/x\""]')" ]
 }
 
 @test "merge: the same hook under another event or matcher is kept" {

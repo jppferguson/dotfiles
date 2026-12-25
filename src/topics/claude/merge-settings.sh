@@ -39,32 +39,31 @@ LAST_MERGE="$CLAUDE_DIR/.settings.last-merge.json"
 BACKUP_DIR="$CLAUDE_DIR/backups/$(date +%Y-%m-%d-%H%M%S)"
 
 # Hooks in one event and matcher that differ only in how HOME is spelt would each
-# run, so the first (the public one) is kept. spelt_out rewrites a command for
-# that comparison only. It follows the shell's quoting (a ~ touching a quote stays
-# a ~), and leaves anything with a substitution, escape, comment or heredoc exactly
-# as written. A hook with args runs without a shell, so it is never rewritten.
+# run, so the first (the public one) is kept. Dropping a hook that does something
+# else would be worse than running one twice, so spelt_out only understands a
+# command made of plain words: a path or argument, bare, quoted whole, or starting
+# with ~/, $HOME/, "$HOME"/ or "$HOME/. It returns the words the shell would pass
+# and the gaps between them.
+# Anything else, and a hook with args (which runs without a shell), is compared as
+# written. A quoted word needs a /, because quoting a reserved word changes it.
 read -r -d '' DEDUPE_HOOKS <<'JQ' || true
-def home_variable: "\\$(\\{HOME\\}|HOME(?![A-Za-z0-9_]))";
-def plain_path: test("^/[A-Za-z0-9_./-]*$");
-def requoted: if plain_path then . else "'" + . + "'" end;
+def characters: "[A-Za-z0-9_./-]*";
+def quotable: "[A-Za-z0-9_./ -]*";
+def home_variable: "\\$(?:HOME|\\{HOME\\})";
+def shell_word:
+    if test("\\A" + characters + "\\z") then .
+    elif test("\\A(?:~|\"" + home_variable + "\")/" + characters + "\\z") then $ENV.HOME + .[index("/"):]
+    elif test("\\A" + home_variable + "/" + characters + "\\z") and ($ENV.HOME | test("\\A" + characters + "\\z")) then
+        $ENV.HOME + .[index("/"):]
+    elif test("\\A\"" + home_variable + "/" + quotable + "\"\\z") then $ENV.HOME + .[index("/"):-1]
+    elif test("\\A(?:\"" + quotable + "\"|'" + quotable + "')\\z") and contains("/") then .[1:-1]
+    else null end;
 def spelt_out:
-    if test("[\\\\#`]|\\$[(']|<<") then .
-    else
-        [scan("'[^']*'|\"[^\"]*\"|[^'\"]+|['\"]")] as $chunks
-        | $chunks
-        | to_entries
-        | map(.key as $position | .value
-            | if length > 1 and startswith("\"") then
-                (.[1:-1] | gsub(home_variable; $ENV.HOME))
-                | if test("[$']") then "\"" + . + "\"" else requoted end
-              elif length > 1 and startswith("'") then .[1:-1] | requoted
-              elif $ENV.HOME | plain_path then
-                gsub(home_variable; $ENV.HOME)
-                | gsub((if $position == 0 then "(?<![^ \t])" else "(?<=[ \t])" end)
-                    + "~(?=/|[ \t]" + (if $position == ($chunks | length) - 1 then "|$" else "" end) + ")"; $ENV.HOME)
-              else . end)
-        | join("")
-    end;
+    "(?:[^ \t\"']|\"[^\"]*\"|'[^']*')+" as $word
+    | if gsub($word; "") | test("\\A[ \t]*\\z") then
+          [match($word; "g").string | shell_word] as $words
+          | if any($words[]; . == null) then . else [$words, gsub($word; "")] end
+      else . end;
 def without_repeats:
     reduce .[] as $entry ({seen: [], entries: []};
         ($entry | del(.hooks)) as $group
