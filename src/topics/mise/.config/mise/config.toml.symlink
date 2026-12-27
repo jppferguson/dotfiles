@@ -18,6 +18,8 @@ yarn = "1.22.22"
 # Standalone pnpm, not tied to a Node install; pnpm 10 switches to a project's
 # packageManager version itself
 pnpm = "10"
+# Shell linter for repos that do not pin their own, such as Personal OS
+shellcheck = "0.12.0"
 
 # Global npm CLIs. Through the npm: backend each gets its own install, so they
 # survive the Node swap when topgrade runs `mise upgrade` then `mise prune`;
