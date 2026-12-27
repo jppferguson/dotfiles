@@ -536,20 +536,21 @@ if [ -n "$disk_total_kb" ] && [ "$disk_total_kb" -gt 0 ]; then
     disk_segment="${white}disk${reset}   $(build_bar "$disk_pct" "$bar_width") $(color_for_pct "$disk_pct")$(printf "%3d" "$disk_pct")%${reset} ${white}${disk_free_gb}G${reset} ${dim}free${reset}"
 fi
 
-# Load averaged over the last 1, 5 and 15 minutes. Thresholds follow the
-# personal-os guidance of not starting heavy runs above a 5 minute load of 20.
+# Load averaged over the last 1, 5 and 15 minutes, as a percentage of the cores
+# so machines compare: 100% is every core busy, anything above is queueing.
 load_segment=""
-read -r load_1 load_5 load_15 < <(sysctl -n vm.loadavg 2>/dev/null | tr -d '{}')
+read -r load_1 load_5 load_15 < <(sysctl -n hw.ncpu vm.loadavg 2>/dev/null | awk '
+    NR == 1 { cores = $1 }
+    NR == 2 && cores > 0 { printf "%.0f %.0f %.0f", $2 * 100 / cores, $3 * 100 / cores, $4 * 100 / cores }')
 if [ -n "$load_15" ]; then
     load_segment="${white}load${reset} "
     for load_window in "1m:$load_1" "5m:$load_5" "15m:$load_15"; do
-        load_value=${load_window#*:}
-        load_int=${load_value%%.*}
-        if [ "$load_int" -ge 20 ]; then load_color=$red
-        elif [ "$load_int" -ge 10 ]; then load_color=$yellow
+        load_pct=${load_window#*:}
+        if [ "$load_pct" -ge 200 ]; then load_color=$red
+        elif [ "$load_pct" -ge 100 ]; then load_color=$yellow
         else load_color=$green
         fi
-        load_segment+="  ${dim}${load_window%%:*}${reset} ${load_color}$(printf "%.1f" "$load_value")${reset}"
+        load_segment+="  ${dim}${load_window%%:*}${reset} ${load_color}${load_pct}%${reset}"
     done
 fi
 

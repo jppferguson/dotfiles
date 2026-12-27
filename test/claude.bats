@@ -776,7 +776,7 @@ statusline_setup() {
 case "$*" in
   "-n hw.memsize") echo 17179869184 ;;
   "-n vm.swapusage") echo "total = 2048.00M  used = 512.25M  free = 1535.75M  (encrypted)" ;;
-  "-n vm.loadavg") echo "{ 1.50 2.25 3.75 }" ;;
+  "-n hw.ncpu vm.loadavg") printf '%s\n' 4 "{ ${STUB_LOADS:-1.50 2.25 3.75} }" ;;
 esac
 EOF
   cat > "$STUBBIN/vm_stat" <<'EOF'
@@ -912,6 +912,15 @@ EOF
   run render "$statusline_partial_payload"
   [ "$status" -eq 0 ]
   [ "$output" = "$(cat "$FIXTURES/partial-with-usage-cache.out")" ]
+}
+
+@test "statusline: load is a percentage of cores, yellow from 100% and red from 200%" {
+  statusline_setup
+  export STUB_LOADS="3.96 4.00 8.00"
+  run render "$statusline_partial_payload"
+  [ "$status" -eq 0 ]
+  local green=$'\033[38;2;0;175;80m' yellow=$'\033[38;2;230;200;0m' red=$'\033[38;2;255;85;85m'
+  [[ "$output" == *"${green}99%"*"${yellow}100%"*"${red}200%"* ]]
 }
 
 @test "statusline: the session kind from the title hook still shows on line 1" {
