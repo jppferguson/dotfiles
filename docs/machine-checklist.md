@@ -43,11 +43,7 @@ the next time one is done.
    The SSH key lives in 1Password's Private vault, so this Mac needs only the
    public key: save it as `~/.ssh/id_ed25519.pub` (1Password shows it on the
    key's item) and keep no private key file. The shared ssh config uses the
-   agent whenever its socket exists. To sign commits here too, add the
-   `[user] signingkey`, `[gpg] format = ssh`, `[gpg "ssh"] program` (1Password's
-   `op-ssh-sign`) and `[commit]`/`[tag] gpgsign = true` settings to
-   `~/.gitconfig.local`, as the MacBook Pro's has, and list the key in
-   `~/.ssh/allowed_signers` so `git log --show-signature` can verify it.
+   agent whenever its socket exists.
 7. `gh auth login` (choose HTTPS, so `gh` becomes the git credential helper).
    This must come before `private-backup`.
 8. The remaining installers, once each (or `src/script/install` to be offered
