@@ -1,5 +1,6 @@
 // Google's search suggestions as autocomplete anywhere. From
 // https://github.com/andrewhampton/dotfiles/blob/master/hammerspoon/.hammerspoon/anycomplete.lua
+const { typeText } = require("../../lib/typing.js")
 const { wait } = require("../../lib/wait.js")
 
 const ENDPOINT = "https://suggestqueries.google.com/complete/search?client=firefox&q="
@@ -42,7 +43,7 @@ const complete = () => {
     previousApp?.activate()
     if (!choice) return
     await wait(REFOCUS_SECONDS)
-    await hs.eventtap.keyStrokesAsync(choice.text)
+    await typeText(choice.text)
   }
 
   chooser.show()

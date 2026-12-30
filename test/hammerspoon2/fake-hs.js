@@ -50,6 +50,7 @@ const createFake = () => {
     mouse: { x: 100, y: 100 },
     idleSeconds: 0,
     isTapAllowed: true,
+    isTypingAllowed: true,
     refusedKeys: [],
     preventedSleep: new Set(),
     pasteboard: { text: null, types: [] },
@@ -244,6 +245,8 @@ const createFake = () => {
     }),
     permissions: strict("hs.permissions", {
       requestNotifications: record("requestNotifications", Promise.resolve(true)),
+      checkEventPosting: () => fake.isTypingAllowed,
+      requestEventPosting: record("requestEventPosting"),
       checkLocation: () => true,
       requestLocation: record("requestLocation", Promise.resolve(true)),
     }),

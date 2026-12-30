@@ -10,7 +10,8 @@ const formatCombo = (mods, key) => mods.map(mod => SYMBOLS[mod] ?? mod).join("")
 // function, or {pressed, released}.
 //
 // A module can also claim a combination: while claim.isActive() is true, the
-// claim gets the key press instead of the shortcut that normally has it.
+// claim gets the key press instead of the shortcut that normally has it. Its
+// isBound becomes true once macOS has accepted the combination.
 const bindShortcuts = (bindings, modules) => {
   const triggers = Object.assign({}, ...Object.values(modules).map(module => module.triggers ?? {}))
   const claims = Object.values(modules).flatMap(module => module.claims ?? [])
@@ -19,8 +20,12 @@ const bindShortcuts = (bindings, modules) => {
   const bind = (name, mods, key, pressed, released = null) => {
     const claim = claims.find(candidate => comboId(candidate.mods, candidate.key) === comboId(mods, key))
     const onPressed = claim ? () => (claim.isActive() ? claim.run() : pressed?.()) : pressed
-    if (hs.hotkey.bind(mods, key, onPressed, released)) bound.push({ name, mods, key })
-    else console.error(`Could not bind ${name} to ${formatCombo(mods, key)}`)
+    if (!hs.hotkey.bind(mods, key, onPressed, released)) {
+      console.error(`Could not bind ${name} to ${formatCombo(mods, key)}`)
+      return
+    }
+    bound.push({ name, mods, key })
+    if (claim) claim.isBound = true
   }
 
   for (const [name, binding] of Object.entries(bindings)) {
@@ -35,8 +40,7 @@ const bindShortcuts = (bindings, modules) => {
   }
 
   for (const claim of claims) {
-    const isBound = bound.some(({ mods, key }) => comboId(mods, key) === comboId(claim.mods, claim.key))
-    if (!isBound) bind(claim.name, claim.mods, claim.key, null)
+    if (!claim.isBound) bind(claim.name, claim.mods, claim.key, null)
   }
 
   return bound

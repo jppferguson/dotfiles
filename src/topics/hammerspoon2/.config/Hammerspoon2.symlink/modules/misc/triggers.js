@@ -1,7 +1,9 @@
 // Triggers with no other home
+const { typeText } = require("../../lib/typing.js")
+
 const pasteAsKeystrokes = () => {
   const text = hs.pasteboard.readString()
-  if (text) hs.eventtap.keyStrokesAsync(text)
+  if (text) typeText(text)
 }
 
 const triggers = {

@@ -72,6 +72,16 @@ describe("child lock", () => {
     assert.equal(fake.alerts.at(-1).message, "Child lock needs the Accessibility permission")
   })
 
+  it("lets go of the keyboard when the overlay cannot be drawn", t => {
+    const errors = t.mock.method(console, "error", () => {})
+    fake.hs.canvas.create = () => { throw new Error("no canvas") }
+    activate()
+    assert.equal(isLocked(), false)
+    assert.equal(fake.named("removeWatcher").length, 1)
+    assert.equal(fake.alerts.at(-1).message, "Child lock could not start")
+    assert.equal(errors.mock.callCount(), 1)
+  })
+
   it("locks once, however often it is asked", () => {
     activate()
     activate()
@@ -93,6 +103,22 @@ describe("child lock", () => {
   })
 })
 
+describe("child lock when macOS refuses the unlock keys", () => {
+  it("does not lock, by shortcut or when idle", t => {
+    t.mock.method(console, "error", () => {})
+    fake = install()
+    fake.addScreen({ name: "Main", frame: { x: 0, y: 0, w: 1200, h: 800 } })
+    fake.refusedKeys = [UNLOCK_COMBO]
+    fake.settings.childlock = true
+    load("lib/boot")()
+    fake.press("ctrl+alt+cmd+l")
+    fake.idleSeconds = 61
+    fake.tick(10)
+    assert.equal(fake.taps.length, 0)
+    assert.equal(fake.alerts.at(-1).message, "Child lock is off: its unlock shortcut could not be set up")
+  })
+})
+
 describe("child lock without Window Half Top", () => {
   it("still binds the unlock keys", () => {
     fake = install()
@@ -100,6 +126,7 @@ describe("child lock without Window Half Top", () => {
     childlock.start()
     load("lib/shortcuts").bindShortcuts({}, { "system.childlock": childlock })
     childlock.triggers["Child Lock Activate"]()
+    assert.equal(isLocked(), true)
     fake.press(UNLOCK_COMBO)
     assert.equal(isLocked(), false)
   })

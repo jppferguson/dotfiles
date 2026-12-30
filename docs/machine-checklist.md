@@ -147,9 +147,10 @@ settings need reverting by hand:
 - Hammerspoon 2 (MacBook Pro only; the Mac mini does not run Hammerspoon): after
   `dot install hammerspoon2` and `dot symlink`, copy `config.example.js` to
   `config.js` in `~/.config/Hammerspoon2` and edit it. Quit Hammerspoon 1 and
-  turn off its launch at login, then open Hammerspoon 2 and turn that on. Allow
-  it under Accessibility in System Settings > Privacy & Security, which also
-  covers sending keystrokes, then quit and reopen it. Accept the prompts for
+  turn off its launch at login, then open Hammerspoon 2 and turn that on. In
+  System Settings > Privacy & Security, allow it under Accessibility and to send
+  keystrokes (a separate permission, listed there or under System & App
+  Protection Override), then quit and reopen it. Accept the prompts for
   Notifications, Location (macOS hides the Wi-Fi name without it), Automation
   (Ghostty and Spotify) and the default browser. Rollback: quit it, open
   Hammerspoon 1 and accept the default browser prompt again.

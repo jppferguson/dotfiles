@@ -27,6 +27,15 @@ let isArmed = false
 // What to undo when unlocking, or null while unlocked
 let lock = null
 
+const unlockClaim = {
+  name: "Child Lock Deactivate",
+  ...config.unlock,
+  isActive: () => lock !== null,
+  run: () => deactivate(),
+  // Set by lib/shortcuts.js once macOS has accepted the shortcut
+  isBound: false,
+}
+
 const isUnlockEvent = event =>
   hs.keycodes.names[event.keyCode] === config.unlock.key &&
   config.unlock.mods.every(mod => event.flags.includes(mod))
@@ -68,6 +77,11 @@ const createCursor = () => {
 
 const activate = () => {
   if (lock) return
+  if (!unlockClaim.isBound) {
+    showAlert("Child lock is off: its unlock shortcut could not be set up")
+    return
+  }
+
   let typed = ""
   const tap = hs.eventtap.addWatcher([hs.eventtap.eventTypes.keyDown], event => {
     if (isUnlockEvent(event)) {
@@ -85,13 +99,17 @@ const activate = () => {
     return
   }
 
-  const cursor = createCursor()
-  lock = {
-    tap,
-    cursor,
-    overlays: hs.screen.all().map(createOverlay),
-    tracker: hs.timer.doEvery(0.05, () => cursor.setTopLeft(cursorCorner())),
-    typed: () => typed,
+  // Keys are already being swallowed, so record the tap before anything below
+  // can fail, or unlocking could not stop it
+  lock = { tap, overlays: [], cursor: null, tracker: null, typed: () => typed }
+  try {
+    for (const screen of hs.screen.all()) lock.overlays.push(createOverlay(screen))
+    lock.cursor = createCursor()
+    lock.tracker = hs.timer.doEvery(0.05, () => lock?.cursor?.setTopLeft(cursorCorner()))
+  } catch (error) {
+    console.error("Child lock: " + error)
+    deactivate()
+    showAlert("Child lock could not start")
   }
 }
 
@@ -101,8 +119,8 @@ const deactivate = () => {
   lock = null
   tap.stop()
   hs.eventtap.removeWatcher(tap)
-  tracker.stop()
-  cursor.destroy()
+  tracker?.stop()
+  cursor?.destroy()
   for (const overlay of overlays) overlay.destroy()
 
   const keys = typed()
@@ -112,6 +130,7 @@ const deactivate = () => {
 const childlock = {
   config,
   menubar: null,
+  claims: [unlockClaim],
   isOn: () => isArmed,
   toggle: () => setArmed(!isArmed),
 }
@@ -129,11 +148,10 @@ childlock.start = () => {
   childlock.menubar.setClickCallback(childlock.toggle)
   setArmed(hs.userdefaults.get(STORAGE_KEY) ?? false)
 
-  childlock.claims = [{
-    name: "Child Lock Deactivate", ...config.unlock, isActive: () => lock !== null, run: deactivate,
-  }]
+  // A machine's config.js can change the unlock keys after this file loads
+  Object.assign(unlockClaim, config.unlock)
   hs.timer.doEvery(config.checkSeconds, () => {
-    if (isArmed && hs.hostinfo.idleTime() > config.idleSeconds) activate()
+    if (isArmed && unlockClaim.isBound && hs.hostinfo.idleTime() > config.idleSeconds) activate()
   })
 }
 
