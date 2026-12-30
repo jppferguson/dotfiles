@@ -1,6 +1,6 @@
 # Hammerspoon 2 migration
 
-Status: draft, awaiting Jamie's approval. Tickets: doto `2969f4b1` (research), `dbc47165` (the Lua tidy-up this replaces).
+Status: approved by Jamie on 30 December 2026. Tickets: doto `2969f4b1` (research), `dbc47165` (the Lua tidy-up this replaces).
 
 ## Why
 
@@ -26,7 +26,7 @@ The branch has one commit per module, each with its tests, so it can still be re
 
 ## What gets ported
 
-The rule is parity with what runs today. Anything already switched off, or covered by macOS or Raycast, is dropped.
+The rule is parity with what runs today. Anything already switched off, covered by macOS, or without an equivalent and rarely used is dropped or parked.
 
 | Feature | Plan |
 | --- | --- |
@@ -42,14 +42,14 @@ The rule is parity with what runs today. Anything already switched off, or cover
 | Sleep and screensaver, date and time, console, reload, docs, paste unblocking | Port |
 | Jiggler | Port using `hs.power.declareActivity()`, keeping the old keystroke only if chat apps still go idle |
 | Keyboard help | Replace with the built-in `hs.hotkey.showHotkeys()` |
-| Window hints | Drop: Raycast's Switch Windows |
+| Window hints | Parked: no equivalent in version 2 and rarely used. Revisit if one appears |
 | Interactive grid overlay | Drop: no equivalent |
 | Night shift | Drop: already excluded, macOS has it |
 | Emoji Spoon and the Spoon plumbing | Drop: macOS picker (`Ctrl+Cmd+Space`) |
 | Hazel folder rules | Drop: all four rules are off |
 | Playground | Drop: test stub |
 
-That is 19 modules ported, one replaced and four dropped: roughly 1,700 lines of JavaScript before tests (an estimate).
+That is 19 modules ported (window hints and the grid overlay are parts of two of them), one replaced and four dropped: roughly 1,700 lines of JavaScript before tests (an estimate).
 
 ### Deliberate behaviour changes
 
