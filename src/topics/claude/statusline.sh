@@ -33,9 +33,13 @@ color_for_pct() {
     fi
 }
 
+# An optional third argument, the percentage of a rate limit window that has
+# elapsed, puts a marker in the bar: usage dots beyond it are ahead of pace.
 build_bar() {
     local pct=$1
     local width=$2
+    local marker_at=-1
+    [ -n "$3" ] && marker_at=$(( $3 * width / 100 ))
     [ "$pct" -lt 0 ] 2>/dev/null && pct=0
     [ "$pct" -gt 100 ] 2>/dev/null && pct=100
 
@@ -45,10 +49,28 @@ build_bar() {
     bar_color=$(color_for_pct "$pct")
 
     local filled_str="" empty_str=""
-    for ((i=0; i<filled; i++)); do filled_str+="●"; done
-    for ((i=0; i<empty; i++)); do empty_str+="○"; done
+    local marker="${reset}${white}┃${reset}${bar_color}"
+    for ((i=0; i<filled; i++)); do
+        [ "$i" -eq "$marker_at" ] && filled_str+="$marker"
+        filled_str+="●"
+    done
+    for ((i=0; i<empty; i++)); do
+        [ $(( filled + i )) -eq "$marker_at" ] && empty_str+="${marker}${dim}"
+        empty_str+="○"
+    done
 
     printf "${bar_color}${filled_str}${dim}${empty_str}${reset}"
+}
+
+# Percentage of a rate limit window that has elapsed, from its reset time and
+# length in seconds. Prints nothing unless now falls inside that window, so a
+# stale cache or a missing reset time shows no marker rather than a wrong one.
+window_elapsed_pct() {
+    local reset_epoch=${1%%.*} window_seconds=$2 remaining
+    case "$reset_epoch" in ''|*[!0-9]*) return ;; esac
+    remaining=$(( reset_epoch - $(date +%s) ))
+    [ "$remaining" -gt 0 ] && [ "$remaining" -le "$window_seconds" ] || return
+    printf "%s" $(( (window_seconds - remaining) * 100 / window_seconds ))
 }
 
 format_epoch_time() {
@@ -459,23 +481,27 @@ bar_width=10
 five_hour_line=""
 if [ -n "$five_hour_pct" ]; then
     five_hour_reset=$(format_epoch_time "$five_hour_reset_epoch" "time")
-    five_hour_bar=$(build_bar "$five_hour_pct" "$bar_width")
+    five_hour_elapsed=$(window_elapsed_pct "$five_hour_reset_epoch" 18000)
+    five_hour_bar=$(build_bar "$five_hour_pct" "$bar_width" "$five_hour_elapsed")
     five_hour_pct_color=$(color_for_pct "$five_hour_pct")
     five_hour_pct_fmt=$(printf "%3d" "$five_hour_pct")
 
     five_hour_line="${white}current${reset} ${five_hour_bar} ${five_hour_pct_color}${five_hour_pct_fmt}%${reset}"
     [ -n "$five_hour_reset" ] && five_hour_line+=" ${dim}⟳${reset} ${white}${five_hour_reset}${reset}"
+    [ -n "$five_hour_elapsed" ] && five_hour_line+=" ${dim}(${five_hour_elapsed}% through)${reset}"
 fi
 
 seven_day_line=""
 if [ -n "$seven_day_pct" ]; then
     seven_day_reset=$(format_epoch_time "$seven_day_reset_epoch" "datetime")
-    seven_day_bar=$(build_bar "$seven_day_pct" "$bar_width")
+    seven_day_elapsed=$(window_elapsed_pct "$seven_day_reset_epoch" 604800)
+    seven_day_bar=$(build_bar "$seven_day_pct" "$bar_width" "$seven_day_elapsed")
     seven_day_pct_color=$(color_for_pct "$seven_day_pct")
     seven_day_pct_fmt=$(printf "%3d" "$seven_day_pct")
 
     seven_day_line="${white}weekly${reset}  ${seven_day_bar} ${seven_day_pct_color}${seven_day_pct_fmt}%${reset}"
     [ -n "$seven_day_reset" ] && seven_day_line+=" ${dim}⟳${reset} ${white}${seven_day_reset}${reset}"
+    [ -n "$seven_day_elapsed" ] && seven_day_line+=" ${dim}(${seven_day_elapsed}% through)${reset}"
 fi
 
 extra_line=""

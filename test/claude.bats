@@ -923,6 +923,43 @@ EOF
   [[ "$output" == *"${green}99%"*"${yellow}100%"*"${red}200%"* ]]
 }
 
+# rate_payload <five pct> <five reset> <seven pct> <seven reset>
+rate_payload() {
+  jq -nc --argjson fp "$1" --argjson fr "$2" --argjson sp "$3" --argjson sr "$4" \
+    '{model: {display_name: "Test"}, cwd: "/tmp", rate_limits: {five_hour: {used_percentage: $fp, resets_at: $fr}, seven_day: {used_percentage: $sp, resets_at: $sr}}}'
+}
+
+render_plain() { render "$1" | sed $'s/\033\\[[0-9;]*m//g'; }
+
+@test "statusline: the usage bars mark how far through each window we are" {
+  statusline_setup
+  # 62% through the five hours, 41% through the seven days (now is 1765000000).
+  run render_plain "$(rate_payload 38 1765006840 62 1765356832)"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"current ●●●○○○┃○○○○  38% ⟳ 7:40am (62% through)"* ]]
+  [[ "$output" == *"weekly  ●●●●┃●●○○○○  62% ⟳ dec 10, 8:53am (41% through)"* ]]
+}
+
+@test "statusline: the marker sits at either end of the bar as a window starts and finishes" {
+  statusline_setup
+  run render_plain "$(rate_payload 0 1765018000 100 1765000001)"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"current ┃○○○○○○○○○○   0% "*"(0% through)"* ]]
+  [[ "$output" == *"weekly  ●●●●●●●●●┃● 100% "*"(99% through)"* ]]
+}
+
+@test "statusline: a missing, past or too distant reset time shows no window progress" {
+  statusline_setup
+  local reset
+  for reset in null 1764999999 1765000000 1765700000; do
+    run render_plain "$(rate_payload 38 "$reset" 62 "$reset")"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"current ●●●○○○○○○○  38%"* ]]
+    [[ "$output" == *"weekly  ●●●●●●○○○○  62%"* ]]
+    [[ "$output" != *"through"* ]]
+  done
+}
+
 @test "statusline: the session kind from the title hook still shows on line 1" {
   statusline_setup
   mkdir -p "$HOME/.claude/session-titles"
