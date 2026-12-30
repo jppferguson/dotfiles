@@ -101,6 +101,22 @@ describe("screens", () => {
   })
 })
 
+describe("chooser", () => {
+  it("limits the width on a big screen, and works it out again for each screen", () => {
+    const { showChooser } = load("lib/chooser")
+    const big = fake.addScreen({ name: "Big", frame: { ...SCREEN, w: 2560 } })
+    const small = fake.addScreen({ name: "Small", frame: { ...SCREEN, w: 1000 } })
+    const chooser = fake.hs.chooser.create()
+    fake.mainScreen = big
+    showChooser(chooser, { width: 0.6, maxWidth: 640 })
+    assert.equal(chooser.width, 0.25)
+    assert.equal(chooser.isVisible, true)
+    fake.mainScreen = small
+    showChooser(chooser, { width: 0.6, maxWidth: 640 })
+    assert.equal(chooser.width, 0.6)
+  })
+})
+
 describe("merge", () => {
   it("merges nested settings and replaces arrays", () => {
     const { mergeInto } = load("lib/merge")

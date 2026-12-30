@@ -1,5 +1,5 @@
 // Triggers with no other home
-const { typeText } = require("../../lib/typing.js")
+const { pressShortcut, typeText } = require("../../lib/typing.js")
 
 const pasteAsKeystrokes = () => {
   const text = hs.pasteboard.readString()
@@ -11,6 +11,8 @@ const triggers = {
   "Hammerspoon Reload": () => hs.reload(),
   "Hammerspoon Docs": () => hs.docs.show(),
   "Defeat Paste Blocking": pasteAsKeystrokes,
+  // The macOS picker, on its own shortcut
+  "Emoji Picker": () => pressShortcut(["ctrl", "cmd"], "space"),
 }
 
 module.exports = { triggers }

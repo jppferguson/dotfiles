@@ -43,6 +43,7 @@ const createFake = () => {
     settings: {},
     files: {},
     screens: [],
+    mainScreen: null,
     apps: [],
     frontmostApp: null,
     focusedWindow: null,
@@ -63,7 +64,7 @@ const createFake = () => {
 
     named: name => calls.filter(([called]) => called === name).map(([, ...args]) => args),
     emit: (event, ...args) => Promise.all((listeners[event] ?? []).map(listener => listener(...args))),
-    press: combo => fake.hotkeys.find(hotkey => hotkey.combo === combo)?.pressed(),
+    press: combo => fake.hotkeys.find(hotkey => hotkey.combo === combo && hotkey.isEnabled)?.pressed(),
     release: combo => fake.hotkeys.find(hotkey => hotkey.combo === combo)?.released(),
     // Fire every one-off timer waiting now, letting promises settle in between
     async runTimers() {
@@ -155,10 +156,15 @@ const createFake = () => {
 
   const createCanvas = frame => {
     const canvas = strict("canvas", {
-      frame, elements: [], isDestroyed: false,
+      frame, elements: [], isDestroyed: false, click: null,
       appendElements(elements) { canvas.elements.push(...elements); return canvas },
       level: () => canvas,
       ignoreMouseEvents: () => canvas,
+      canvasMouseEvents(...flags) {
+        if (flags.length < 4 || flags.some(flag => typeof flag !== "boolean")) throw new Error("canvasMouseEvents needs four flags")
+        return canvas
+      },
+      mouseCallback(callback) { canvas.click = callback; return canvas },
       setTopLeft(point) { Object.assign(canvas.frame, point); return canvas },
       show: () => canvas,
       destroy() { canvas.isDestroyed = true },
@@ -182,7 +188,11 @@ const createFake = () => {
   const bindHotkey = (mods, key, pressed, released) => {
     const combo = [...mods, key].join("+")
     if (fake.refusedKeys.includes(combo)) return null
-    const hotkey = { combo, pressed, released }
+    const hotkey = strict("hotkey", {
+      combo, pressed, released, isEnabled: true,
+      enable() { hotkey.isEnabled = true; return true },
+      disable() { hotkey.isEnabled = false },
+    })
     fake.hotkeys.push(hotkey)
     return hotkey
   }
@@ -214,6 +224,7 @@ const createFake = () => {
       addWatcher: createTap,
       removeWatcher: record("removeWatcher"),
       currentModifiers: () => fake.modifiers,
+      keyStroke: record("keyStroke"),
       keyStrokesAsync: record("type", Promise.resolve()),
     }),
     fs: strict("hs.fs", {
@@ -263,6 +274,7 @@ const createFake = () => {
       on: emitter("screen"),
       all: () => fake.screens,
       primary: () => fake.screens[0] ?? null,
+      main: () => fake.mainScreen ?? fake.screens[0] ?? null,
     }),
     task: strict("hs.task", { create: (launchPath, args) => ({ start: () => calls.push(["task", launchPath, args]) }) }),
     timer: strict("hs.timer", {

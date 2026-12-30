@@ -1,5 +1,6 @@
 // Google's search suggestions as autocomplete anywhere. From
 // https://github.com/andrewhampton/dotfiles/blob/master/hammerspoon/.hammerspoon/anycomplete.lua
+const { showChooser } = require("../../lib/chooser.js")
 const { typeText } = require("../../lib/typing.js")
 const { wait } = require("../../lib/wait.js")
 
@@ -7,6 +8,9 @@ const ENDPOINT = "https://suggestqueries.google.com/complete/search?client=firef
 const REFOCUS_SECONDS = 0.1
 
 const config = {
+  // A share of the screen, up to a limit in points
+  width: 0.5,
+  maxWidth: 640,
   colours: { background: "#1e1e1e", text: "#668099", subText: "#4d6680" },
 }
 
@@ -46,7 +50,7 @@ const complete = () => {
     await typeText(choice.text)
   }
 
-  chooser.show()
+  showChooser(chooser, config)
 }
 
 const triggers = { "Anycomplete": complete }

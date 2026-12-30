@@ -41,11 +41,11 @@ The rule is parity with what runs today. Anything already switched off, covered 
 | Wi-Fi notifications and toggle | Port |
 | Sleep and screensaver, date and time, console, reload, docs, paste unblocking | Port |
 | Jiggler | Port using `hs.power.declareActivity()`, keeping the old keystroke only if chat apps still go idle |
-| Keyboard help | Rebuild as a short module: the built-in `hs.hotkey.showHotkeys()` lists the keys but not what they do |
+| Keyboard help | Rebuild as a grouped panel, opened and closed with the same keys: the built-in `hs.hotkey.showHotkeys()` lists the keys but not what they do |
 | Window hints | Parked: no equivalent in version 2 and rarely used. Revisit if one appears |
 | Interactive grid overlay | Drop: no equivalent |
 | Night shift | Drop: already excluded, macOS has it |
-| Emoji Spoon and the Spoon plumbing | Drop: macOS picker (`Ctrl+Cmd+Space`) |
+| Emoji Spoon and the Spoon plumbing | Drop the Spoon: `Ctrl+Alt+Cmd+E` now opens the macOS picker |
 | Hazel folder rules | Drop: all four rules are off |
 | Playground | Drop: test stub |
 

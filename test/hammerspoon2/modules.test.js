@@ -210,16 +210,59 @@ describe("input.jiggler", () => {
 })
 
 describe("keyboard.shortcuts", () => {
-  it("lists the shortcuts while the keys are held", () => {
-    const shortcuts = [{ name: "System Sleep", mods: ["ctrl", "alt", "cmd"], key: "s" }]
-    const { pressed, released } = startModule("keyboard.shortcuts", { modules: {}, shortcuts }).triggers["Keyboard Help"]
-    pressed()
-    assert.equal(lastAlert(), "⌃⌥⌘S  System Sleep")
-    assert.equal(fake.alerts[0].isShowing, true)
-    released()
-    assert.equal(fake.alerts[0].isShowing, false)
-    assert.doesNotThrow(released)
+  const mods = ["ctrl", "alt", "cmd"]
+  const shortcuts = [
+    { name: "System Sleep", mods, key: "s" },
+    { name: "Window Push Left", mods, key: "left" },
+    { name: "My Own Shortcut", mods, key: "y" },
+  ]
+  let toggle
+  beforeEach(() => {
+    fake.addScreen({ name: "Main", frame: { x: 0, y: 25, w: 1512, h: 920 } })
+    toggle = startModule("keyboard.shortcuts", { modules: {}, shortcuts }).triggers["Keyboard Help"]
   })
+
+  const texts = () => fake.canvases[0].elements.map(({ text }) => text).filter(Boolean)
+
+  it("lists bound shortcuts in groups, with unknown ones under Other", () => {
+    toggle()
+    assert.deepEqual(texts().slice(2), [
+      "Push window", "Window Push Left", "⌃⌥⌘←",
+      "System", "System Sleep", "⌃⌥⌘S",
+      "Other", "My Own Shortcut", "⌃⌥⌘Y",
+    ])
+  })
+
+  it("closes with the same keys, Escape or a click, and gives Escape back", () => {
+    const closers = [toggle, () => fake.press("escape"), () => fake.canvases.at(-1).click()]
+    for (const close of closers) {
+      toggle()
+      assert.equal(fake.canvases.at(-1).isDestroyed, false)
+      close()
+      assert.equal(fake.canvases.at(-1).isDestroyed, true)
+      assert.equal(fake.hotkeys.find(({ combo }) => combo === "escape").isEnabled, false)
+    }
+    assert.equal(fake.hotkeys.length, 1)
+  })
+
+  for (const frame of [{ x: 0, y: 25, w: 1512, h: 920 }, { x: 0, y: 0, w: 1024, h: 600 }, { x: 0, y: 0, w: 2560, h: 1415 }]) {
+    it(`keeps every shipped shortcut inside the panel on a ${frame.w} by ${frame.h} screen`, () => {
+      fake = install()
+      fake.addScreen({ name: "Main", frame })
+      load("lib/boot")()
+      fake.press("ctrl+alt+cmd+/")
+      const panel = fake.canvases.at(-1)
+      assert.ok(panel.frame.x >= frame.x && panel.frame.x + panel.frame.w <= frame.x + frame.w)
+      assert.ok(panel.frame.y >= frame.y && panel.frame.y + panel.frame.h <= frame.y + frame.h)
+      for (const element of panel.elements) {
+        assert.ok(element.frame.x + element.frame.w <= panel.frame.w + 0.01, element.text)
+        assert.ok(element.frame.y + element.frame.h <= panel.frame.h + 0.01, element.text)
+      }
+      const shown = panel.elements.map(({ text }) => text)
+      assert.deepEqual(Object.keys(load("bindings").shortcuts).filter(name => !shown.includes(name)), [])
+      assert.equal(shown.includes("Other"), false)
+    })
+  }
 })
 
 describe("misc.anycomplete", () => {
@@ -237,6 +280,12 @@ describe("misc.anycomplete", () => {
     chooser.query = query
     return chooser.onQueryChange(query)
   }
+
+  it("is no wider than its limit", () => {
+    fake.addScreen({ name: "Big", frame: { x: 0, y: 0, w: 2560, h: 1440 } })
+    startModule("misc.anycomplete").triggers.Anycomplete()
+    assert.equal(fake.choosers.at(-1).width, 0.25)
+  })
 
   it("offers suggestions and types the chosen one into the previous app", async () => {
     await search("cat")
@@ -288,6 +337,18 @@ describe("misc.triggers", () => {
     fake.pasteboard.text = "hello"
     triggers["Defeat Paste Blocking"]()
     assert.deepEqual(fake.named("type"), [["hello"]])
+  })
+
+  it("opens the macOS emoji picker once the shortcut's keys are up", async () => {
+    const { triggers } = startModule("misc.triggers")
+    fake.modifiers = ["ctrl", "alt", "cmd"]
+    const opened = triggers["Emoji Picker"]()
+    await fake.runTimers()
+    assert.equal(fake.named("keyStroke").length, 0)
+    fake.modifiers = []
+    await fake.runTimers()
+    await opened
+    assert.deepEqual(fake.named("keyStroke"), [[["ctrl", "cmd"], "space"]])
   })
 
   it("asks for permission instead of typing nothing", () => {
@@ -368,6 +429,12 @@ describe("misc.scratchpad", () => {
     chooser.onSelect(null)
     assert.equal(FILE in fake.files, false)
     assert.equal(fake.named("activate Editor").length, 1)
+  })
+
+  it("is no wider than its limit", () => {
+    fake.addScreen({ name: "Big", frame: { x: 0, y: 0, w: 2560, h: 1440 } })
+    toggle()
+    assert.equal(chooser.width, 0.25)
   })
 
   it("opens and closes with the same shortcut", () => {

@@ -1,10 +1,11 @@
 const { modifiers } = require("../bindings.js")
 
 const SYMBOLS = { ctrl: "⌃", alt: "⌥", shift: "⇧", cmd: "⌘" }
+const KEY_NAMES = { left: "←", right: "→", up: "↑", down: "↓", space: "Space" }
 
 const comboId = (mods, key) => [...mods].sort().join("+") + "+" + String(key).toLowerCase()
 
-const formatCombo = (mods, key) => mods.map(mod => SYMBOLS[mod] ?? mod).join("") + String(key).toUpperCase()
+const formatCombo = (mods, key) => mods.map(mod => SYMBOLS[mod] ?? mod).join("") + (KEY_NAMES[key] ?? String(key).toUpperCase())
 
 // Bind every named shortcut to the trigger of the same name. A trigger is a
 // function, or {pressed, released}.

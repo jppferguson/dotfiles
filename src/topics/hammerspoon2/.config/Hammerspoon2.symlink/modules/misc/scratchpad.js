@@ -1,5 +1,6 @@
 // Quick place to jot things down, one line each in ~/scratchpad.md. From
 // https://github.com/scottcs/dot_hammerspoon/blob/master/.hammerspoon/modules/scratchpad.lua
+const { showChooser } = require("../../lib/chooser.js")
 const { menuIcon } = require("../../lib/icons.js")
 
 const COMMANDS = [
@@ -9,7 +10,9 @@ const COMMANDS = [
 
 const config = {
   file: "~/scratchpad.md",
+  // A share of the screen, up to a limit in points
   width: 0.6,
+  maxWidth: 640,
   icon: "scratchpad/icon.pdf",
 }
 
@@ -55,7 +58,7 @@ const toggle = () => {
     return
   }
   previousApp = hs.application.frontmost()
-  chooser.show()
+  showChooser(chooser, config)
 }
 
 // Click a line to copy it, or Ctrl-click to remove it
@@ -84,7 +87,6 @@ const start = () => {
   menubar.setMenu(buildMenu)
 
   chooser = hs.chooser.create()
-  chooser.width = config.width
   chooser.visibleRows = COMMANDS.length
   // A function, so typing a note does not filter the commands away
   chooser.setChoices(() => COMMANDS)

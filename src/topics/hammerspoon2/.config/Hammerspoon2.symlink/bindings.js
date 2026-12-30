@@ -23,6 +23,7 @@ const shortcuts = {
   // Misc
   "Anycomplete": ["mash", "a"],
   "Defeat Paste Blocking": ["mash", "v"],
+  "Emoji Picker": ["mash", "e"],
   "Scratchpad Toggle": ["mash", "space"],
 
   // System. While the child lock is on, mash+u unlocks it instead of doing
