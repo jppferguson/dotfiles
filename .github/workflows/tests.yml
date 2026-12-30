@@ -36,7 +36,7 @@ jobs:
       - name: Install luacheck (macOS)
         if: runner.os == 'macOS'
         run: brew install luacheck
-      # shellcheck, markdownlint-cli2, actionlint and yq at the versions pinned in mise.toml
+      # shellcheck, markdownlint-cli2, actionlint, node and yq at the versions pinned in mise.toml
       # The scripts under test target the system /bin/bash 3.2 on macOS, with BSD
       # tools. Put it first on PATH so a Homebrew bash cannot stand in for it,
       # and fail the job if it is not 3.2
@@ -53,8 +53,8 @@ jobs:
             case "$BASH_VERSION" in 3.2.*) ;; *) echo "expected the system bash 3.2, got $BASH_VERSION" >&2; exit 1 ;; esac
           fi
       - uses: jdx/mise-action@v5
-      - name: Shellcheck, zsh syntax, markdown, workflows, Lua and config parsing
-        run: bash src/script/validate shellcheck zsh markdown actions lua config
+      - name: Shellcheck, zsh syntax, markdown, workflows, Lua, JavaScript and config parsing
+        run: bash src/script/validate shellcheck zsh markdown actions lua js config
 
   test:
     runs-on: ${{ matrix.os }}

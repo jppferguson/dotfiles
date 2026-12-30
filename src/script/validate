@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Run every dotfiles check: secrets, shellcheck, zsh syntax, markdown, GitHub
-# workflow lint (actions), Hammerspoon Lua lint (lua), YAML and TOML parsing
-# (config) and the test suite. Pass check names to run a subset, e.g.
+# workflow lint (actions), Hammerspoon Lua lint (lua), Hammerspoon 2 JavaScript
+# syntax and tests (js), YAML and TOML parsing (config) and the test suite. Pass check names to run a subset, e.g.
 # `validate shellcheck zsh`.
 #
 ###############################################################################
@@ -84,6 +84,18 @@ check_lua () {
   (cd src/topics/hammerspoon/hammerspoon.symlink && git ls-files -z -- '*.lua' | xargs -0 luacheck --config .luacheckrc)
 }
 
+check_js () {
+  ! tool_missing node "mise install" || return "$missing_status"
+  # Tracked files only, so the gitignored config.js and init-local.js stay out
+  local failed=0 file
+  while IFS= read -r -d '' file
+  do
+    node --check "$file" || failed=1
+  done < <(git ls-files -z -- 'src/topics/hammerspoon2/*.js' 'test/hammerspoon2/*.js')
+  [ "$failed" -eq 0 ] || return 1
+  git ls-files -z -- 'test/hammerspoon2/*.test.js' | xargs -0 node --test --test-reporter=dot
+}
+
 check_config () {
   ! tool_missing yq "mise install" || return "$missing_status"
   # Every tracked YAML and TOML file, including the .symlink names the dot
@@ -111,7 +123,7 @@ check_test () {
 }
 
 checks=("$@")
-[ ${#checks[@]} -eq 0 ] && checks=(secrets shellcheck zsh markdown actions lua config test)
+[ ${#checks[@]} -eq 0 ] && checks=(secrets shellcheck zsh markdown actions lua js config test)
 
 failed=()
 for check in "${checks[@]}"

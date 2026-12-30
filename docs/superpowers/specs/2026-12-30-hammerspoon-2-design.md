@@ -36,12 +36,12 @@ The rule is parity with what runs today. Anything already switched off, covered 
 | Autohide, app screen placement | Port |
 | AirPods mic fix, mute on headphone unplug, Spotify track | Port |
 | Caffeine, child lock, menu bar manager | Port |
-| Clipboard history, scratchpad, anycomplete | Port. Clipboard watches the pasteboard instead of hooking `Cmd+C` |
+| Clipboard history, scratchpad, anycomplete | Port. Clipboard watches the pasteboard instead of hooking `Cmd+C`, and never records copies marked as passwords or temporary |
 | Link routing to the last used browser | Port |
 | Wi-Fi notifications and toggle | Port |
 | Sleep and screensaver, date and time, console, reload, docs, paste unblocking | Port |
 | Jiggler | Port using `hs.power.declareActivity()`, keeping the old keystroke only if chat apps still go idle |
-| Keyboard help | Replace with the built-in `hs.hotkey.showHotkeys()` |
+| Keyboard help | Rebuild as a short module: the built-in `hs.hotkey.showHotkeys()` lists the keys but not what they do |
 | Window hints | Parked: no equivalent in version 2 and rarely used. Revisit if one appears |
 | Interactive grid overlay | Drop: no equivalent |
 | Night shift | Drop: already excluded, macOS has it |
@@ -49,12 +49,13 @@ The rule is parity with what runs today. Anything already switched off, covered 
 | Hazel folder rules | Drop: all four rules are off |
 | Playground | Drop: test stub |
 
-That is 19 modules ported (window hints and the grid overlay are parts of two of them), one replaced and four dropped: roughly 1,700 lines of JavaScript before tests (an estimate).
+That is 20 modules ported (window hints and the grid overlay are parts of two of them) and four dropped: roughly 1,700 lines of JavaScript before tests (an estimate).
 
 ### Deliberate behaviour changes
 
 - `Ctrl+Alt+Cmd+U` is bound to both Window Half Top and Child Lock Deactivate. It will unlock while the child lock is on, and do Half Top otherwise. It must keep unlocking: it is the only combination the lock lets through, and the one the lock screen shows. Tests cover both states.
 - Centring uses the window's own screen. Today it ignores the screen's position, so it is wrong on a second display.
+- The Hammerspoon Console shortcut opens the console but does not close it: version 2 cannot say whether it is open.
 - Window shortcuts with no focused window show the "Can't move window" alert. Today they throw before reaching it.
 
 ## Structure

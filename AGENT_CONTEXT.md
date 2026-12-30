@@ -12,7 +12,7 @@ This is a personal dotfiles repository based on Holman's dotfiles pattern. It us
 - `src/functions/` - Shell functions loaded into environment
 - `src/script/` - Installation and setup scripts
 - `src/topics/` - Topic-based configurations (main organisation)
-- `test/` - Bats tests for shell functions
+- `test/` - Bats tests for shell functions, and `test/hammerspoon2/` with the Node tests for the Hammerspoon 2 config
 
 ### Topic contract
 
@@ -33,7 +33,7 @@ Each directory in `src/topics/<name>/` is a topic. These are the file names the 
 Topics do not have to supply both scripts. In the current tree:
 
 - Many topics ship no install or update script, because the tool is installed elsewhere or the topic is only shell config: `bun` (`path.zsh`, `completion.zsh`), `pnpm`, `php`, `docker` and `kimi-code` (`path.zsh` only), `git` and `system` (aliases and shell config), `node`, `bash`, `zsh`.
-- Install-only topics are never touched by an update: `agentrc.symlink`, `atuin` (Homebrew upgrades it on the Macs), `fzf` (the same), `hammerspoon`, `herdr`, `mise` (topgrade's built-in mise step upgrades the tools), `rela`.
+- Install-only topics are never touched by an update: `agentrc.symlink`, `atuin` (Homebrew upgrades it on the Macs), `fzf` (the same), `hammerspoon`, `hammerspoon2`, `herdr`, `mise` (topgrade's built-in mise step upgrades the tools), `rela`.
 - Topics with both scripts pair them: `claude`, `duti`, `fonts`, `homebrew`, `macos`, `prezto`, `private-backup`, `temp-sweeper`, `vs-code`.
 - No topic is update-only. `node` has only `aliases.sh` and no scripts, so there is no `dot install node`; global npm packages are updated by topgrade.
 - `set-*.sh` files (in `macos`) are helpers called from a topic's own scripts, except `set-dock.sh`, which `dot dock` sources directly, so changing it changes that command, and `set-sudo-touchid.sh`, which `first-run.sh` calls and which is also run by hand (never from `dot macos`).
@@ -42,6 +42,7 @@ Topics do not have to supply both scripts. In the current tree:
 
 - `zsh/` - ZSH configuration with Prezto framework
 - `git/` - Git configuration and custom commands
+- `hammerspoon2/` - Hammerspoon 2 config in JavaScript. A module exports `config`, `triggers` and `start`, is listed in `modules/index.js`, and gets its shortcuts in `bindings.js`. Every module needs tests in `test/hammerspoon2/` against the fake `hs` there; the app's real API is in `/Applications/Hammerspoon 2.app/Contents/Resources/hammerspoon.d.ts`. Call `hs` methods on their module, never detached from it
 - `homebrew/` - Brewfile for package management
 - `macos/` - macOS defaults in YAML format
 - `vs-code/` - VS Code settings and keybindings, plus the tracked extension list (`extensions.txt`, installed by `install.sh`, drift shown by `update.sh`)
@@ -136,7 +137,7 @@ bash src/topics/macos/first-run.sh
 - Mirror the function under test (e.g., `functions.bats` for `src/functions/general`)
 - Follow the `@test "function(): does thing"` pattern
 - Remove `skip` guards once a scenario is implemented
-- Always run `dot validate` (secrets, shellcheck, zsh syntax, markdown, actions, lua, config, tests) before opening a PR
+- Always run `dot validate` (secrets, shellcheck, zsh syntax, markdown, actions, lua, js, config, tests) before opening a PR
 - Extend coverage whenever introducing new shell utilities
 - Capture terminal excerpts or screenshots when you touch interactive commands so reviewers can confirm UX changes.
 
@@ -151,7 +152,7 @@ bats test/functions.bats
 ## Package Management
 
 - **Primary**: Homebrew (see Brewfile.symlink)
-- **Node.js and other runtimes**: managed by mise; the global pins are shared by every machine in `src/topics/mise/.config/mise/config.toml.symlink` (Node and Rust are fuzzy, so each host may run a different 24.x / 1.x), and project `.tool-versions` or `mise.toml` files override them. pnpm is mise's standalone build there too (it switches to a project's `packageManager` version itself). Global npm CLIs go in the same file as `npm:` tools rather than `npm i -g`, since topgrade's `mise upgrade` + `mise prune` replaces the Node install. Python CLIs go there too, as `pipx:` tools on uv's managed CPython rather than pipx itself, and Ruby gems as mise tools (`cocoapods`, `gem:`), never `gem install --user-install`: topgrade's pipx, poetry, gem and ruby_gems steps are disabled. The repo's own `mise.toml` pins the tools `dot validate` and CI need (actionlint, bats, gitleaks, markdownlint-cli2, shellcheck, yq); gitleaks also stays in the Brewfile for the global pre-commit hook, and luacheck (not in the mise registry) comes from the Brewfile locally and from apt (`lua-check`) in CI and `src/script/test-linux`
+- **Node.js and other runtimes**: managed by mise; the global pins are shared by every machine in `src/topics/mise/.config/mise/config.toml.symlink` (Node and Rust are fuzzy, so each host may run a different 24.x / 1.x), and project `.tool-versions` or `mise.toml` files override them. pnpm is mise's standalone build there too (it switches to a project's `packageManager` version itself). Global npm CLIs go in the same file as `npm:` tools rather than `npm i -g`, since topgrade's `mise upgrade` + `mise prune` replaces the Node install. Python CLIs go there too, as `pipx:` tools on uv's managed CPython rather than pipx itself, and Ruby gems as mise tools (`cocoapods`, `gem:`), never `gem install --user-install`: topgrade's pipx, poetry, gem and ruby_gems steps are disabled. The repo's own `mise.toml` pins the tools `dot validate` and CI need (actionlint, bats, gitleaks, markdownlint-cli2, node, shellcheck, yq); gitleaks also stays in the Brewfile for the global pre-commit hook, and luacheck (not in the mise registry) comes from the Brewfile locally and from apt (`lua-check`) in CI and `src/script/test-linux`
 - **Updates**: topgrade updates all package managers at once; `topgrade.toml.symlink`'s `[commands]` block owns global npm package updates (`npm update --location global --force`) — `node/npm-global` and `node/update.sh` were removed as dead code, since `dot update` never called them
 
 ## Security & Configuration

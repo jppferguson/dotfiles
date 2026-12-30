@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 #
-# Covers the actions, lua and config checks of src/script/validate against a
+# Covers the actions, lua, js and config checks of src/script/validate against a
 # throwaway git repo holding a copy of the script and a few fixture files, so a
 # broken fixture never touches the real tree. A test whose tool is not
 # installed skips; CI and src/script/test-linux install all three.
@@ -108,12 +108,32 @@ bare_path() {
   [[ "$output" == *"bad.lua"* ]]
 }
 
+@test "js: fails on a syntax error and on a failing test, ignoring untracked files" {
+  command -v node > /dev/null || skip "node not installed"
+  local dir=src/topics/hammerspoon2/.config/Hammerspoon2.symlink
+  fx_file $dir/init.js 'const ok = 1'
+  fx_file test/hammerspoon2/ok.test.js 'require("node:test")("passes", () => {})'
+  printf 'const = broken\n' > "$FX/$dir/config.js"
+  validate js
+  [ "$status" -eq 0 ]
+
+  fx_file test/hammerspoon2/bad.test.js 'require("node:test")("fails", () => { throw new Error("no") })'
+  validate js
+  [ "$status" -ne 0 ]
+
+  git -C "$FX" rm -q --cached test/hammerspoon2/bad.test.js
+  fx_file $dir/bad.js 'const = broken'
+  validate js
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"bad.js"* ]]
+}
+
 @test "a missing checker is skipped with a note locally and fails in CI" {
   local bare
   bare=$(bare_path)
   fx_file ok.yaml 'a: 1'
   local tool check tool_check
-  for tool_check in "actionlint actions" "luacheck lua" "yq config"; do
+  for tool_check in "actionlint actions" "luacheck lua" "node js" "yq config"; do
     tool=${tool_check% *}
     check=${tool_check#* }
     run env -u CI PATH="$bare" bash "$FX/src/script/validate" "$check"

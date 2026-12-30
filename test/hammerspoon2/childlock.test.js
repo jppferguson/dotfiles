@@ -1,0 +1,106 @@
+const { describe, it, beforeEach } = require("node:test")
+const assert = require("node:assert/strict")
+const { install, load } = require("./fake-hs.js")
+
+const UNLOCK = { keyCode: 32, flags: ["ctrl", "alt", "cmd"], characters: "u" }
+const UNLOCK_COMBO = "ctrl+alt+cmd+u"
+
+let fake
+let lock
+beforeEach(() => {
+  fake = install()
+  fake.addScreen({ name: "Main", frame: { x: 0, y: 0, w: 1200, h: 800 } })
+  fake.addScreen({ name: "Second", frame: { x: 1200, y: 0, w: 1200, h: 800 } })
+  fake.focusedWindow = fake.createWindow({ frame: { x: 100, y: 100, w: 500, h: 300 } })
+  load("lib/boot")()
+  lock = load("modules/system/childlock")
+})
+
+const activate = () => lock.triggers["Child Lock Activate"]()
+const type = event => fake.taps.at(-1).callback(event)
+const isLocked = () => fake.taps.length > 0 && fake.taps.at(-1).isEnabled()
+
+describe("child lock", () => {
+  it("covers every screen and swallows keys", () => {
+    activate()
+    assert.equal(isLocked(), true)
+    // Two overlays and the cursor
+    assert.equal(fake.canvases.length, 3)
+    assert.equal(type({ keyCode: 46, flags: [], characters: "m" }), false)
+    assert.ok(fake.canvases.some(({ elements }) => elements.some(({ text }) => text === "Press ⌃⌥⌘U to unlock")))
+  })
+
+  it("unlocks from the event tap, and reports what was typed", async () => {
+    activate()
+    type({ keyCode: 46, flags: [], characters: "m" })
+    assert.equal(type(UNLOCK), false)
+    await fake.runTimers()
+    assert.equal(isLocked(), false)
+    assert.ok(fake.canvases.every(({ isDestroyed }) => isDestroyed))
+    assert.equal(fake.alerts.at(-1).message, "👶 Zoë typed: \"m\"")
+  })
+
+  it("unlocks from the shortcut when the event tap sees nothing", () => {
+    activate()
+    const before = { ...fake.focusedWindow.frame }
+    fake.press(UNLOCK_COMBO)
+    assert.equal(isLocked(), false)
+    assert.deepEqual({ ...fake.focusedWindow.frame }, before)
+  })
+
+  it("does Window Half Top with the same keys while unlocked", () => {
+    fake.press(UNLOCK_COMBO)
+    assert.deepEqual({ ...fake.focusedWindow.frame }, { x: 0, y: 0, w: 1200, h: 400 })
+    activate()
+    fake.press(UNLOCK_COMBO)
+    fake.focusedWindow.frame = { x: 100, y: 100, w: 500, h: 300 }
+    fake.press(UNLOCK_COMBO)
+    assert.equal(fake.focusedWindow.frame.h, 400)
+  })
+
+  it("needs every modifier to unlock", async () => {
+    activate()
+    type({ ...UNLOCK, flags: ["cmd"] })
+    await fake.runTimers()
+    assert.equal(isLocked(), true)
+  })
+
+  it("does not lock when macOS refuses the event tap", () => {
+    fake.isTapAllowed = false
+    activate()
+    assert.equal(fake.canvases.length, 0)
+    assert.equal(fake.alerts.at(-1).message, "Child lock needs the Accessibility permission")
+  })
+
+  it("locks once, however often it is asked", () => {
+    activate()
+    activate()
+    assert.equal(fake.taps.length, 1)
+  })
+
+  it("locks after a minute idle, only when armed", () => {
+    fake.idleSeconds = 61
+    fake.tick(10)
+    assert.equal(isLocked(), false)
+    lock.triggers["Child Lock Toggle"]()
+    assert.equal(fake.settings.childlock, true)
+    fake.idleSeconds = 59
+    fake.tick(10)
+    assert.equal(isLocked(), false)
+    fake.idleSeconds = 61
+    fake.tick(10)
+    assert.equal(isLocked(), true)
+  })
+})
+
+describe("child lock without Window Half Top", () => {
+  it("still binds the unlock keys", () => {
+    fake = install()
+    const childlock = load("modules/system/childlock")
+    childlock.start()
+    load("lib/shortcuts").bindShortcuts({}, { "system.childlock": childlock })
+    childlock.triggers["Child Lock Activate"]()
+    fake.press(UNLOCK_COMBO)
+    assert.equal(isLocked(), false)
+  })
+})

@@ -54,7 +54,7 @@ You can find this script in `src/bin/`. Run `dot help` to see all available comm
 - **`dot unlink [--restore]`** - Remove the `$HOME` symlinks into the dotfiles; `--restore` copies back the newest `~/.dotfiles_backup` file for each
 - **`dot update`** - Update all packages via topgrade; git repos that only belong on one machine go under `[git] repos` in an untracked `~/.config/topgrade.d/local.toml`, which topgrade adds to the shared list. When `YOJI_CHECKIN_TOKEN` is exported (from `~/.localrc`), it then posts the host, finish time and topgrade's exit status to yoji's `/api/check-ins` (`YOJI_CHECKIN_HOST` and `YOJI_CHECKIN_URL` override the defaults); a failed or unreachable post never changes the exit status
 - **`dot upgrade`** - Alias for `dot update`
-- **`dot validate`** - Run every check: gitleaks over the full history, shellcheck, zsh syntax, markdownlint, actionlint over the GitHub workflows (`actions`), luacheck over the tracked Hammerspoon Lua (`lua`), a parse of every tracked YAML and TOML file (`config`) and tests. A check whose tool is not installed is skipped with a note on a local run and fails in CI; luacheck comes from the Brewfile locally. The global git hook that blocks staged secrets is described under [Git hooks and secret scanning](#git-hooks-and-secret-scanning)
+- **`dot validate`** - Run every check: gitleaks over the full history, shellcheck, zsh syntax, markdownlint, actionlint over the GitHub workflows (`actions`), luacheck over the tracked Hammerspoon Lua (`lua`), syntax checks and tests for the Hammerspoon 2 JavaScript (`js`), a parse of every tracked YAML and TOML file (`config`) and tests. A check whose tool is not installed is skipped with a note on a local run and fails in CI; luacheck comes from the Brewfile locally. The global git hook that blocks staged secrets is described under [Git hooks and secret scanning](#git-hooks-and-secret-scanning)
 
 ## Git hooks and secret scanning
 
@@ -122,6 +122,7 @@ Every directory under `src/topics/` is a topic: run `ls src/topics` for the full
 - **atuin** - Shell history search and sync; log in with the existing key on each machine (see the [New Mac runbook](docs/machine-checklist.md#new-mac))
 - **docker** - Adds OrbStack CLI tools (docker, orb) to PATH and its completions to `fpath`
 - **fzf** - fzf (Ctrl-T for files, Alt-C for folders), fd behind it, and zoxide as `z`; atuin keeps Ctrl-R
+- **hammerspoon2** - Hammerspoon 2 config in JavaScript: shortcuts, window management and small automations. Settings for one machine go in a gitignored `config.js` (copy `config.example.js`). The `hammerspoon` topic is the version 1 config, kept as a fallback until version 2 has settled
 - **homebrew** - Package management via Brewfile; put apps that only belong on one machine in a gitignored `src/topics/homebrew/Brewfile.local` (same syntax), which `dot install homebrew`, `src/script/update` and `dot update` (via a topgrade command) apply after the shared Brewfile
 - **macos** - macOS system defaults (YAML-based configuration in `src/topics/macos/defaults/`, per-machine overrides in a gitignored `defaults-local/`) and an optional one-off `first-run.sh`
 - **mise** - Version manager for Node.js, Ruby and other tools: global pins and npm CLIs in `.config/mise/config.toml.symlink`, and `dot install mise` to install mise and the pinned tools

@@ -1,4 +1,5 @@
 tap 'dsully/tap'
+tap 'hammerspoon/tap'
 tap 'stripe/stripe-cli'
 brew "dsully/tap/macos-defaults", trusted: true
 
@@ -59,6 +60,7 @@ mas 'Toggl Track', id: 1291898086
 
 # System
 cask 'hammerspoon'
+cask "hammerspoon/tap/hammerspoon2", trusted: true
 
 # Dev
 brew 'composer'

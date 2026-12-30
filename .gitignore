@@ -27,6 +27,11 @@ src/topics/hammerspoon/hammerspoon.symlink/config.lua
 src/topics/hammerspoon/hammerspoon.symlink/init-local.lua
 src/topics/hammerspoon/hammerspoon.symlink/Spoons
 
+# hammerspoon 2 settings
+src/topics/hammerspoon2/.config/Hammerspoon2.symlink/config.js
+src/topics/hammerspoon2/.config/Hammerspoon2.symlink/init-local.js
+src/topics/hammerspoon2/.config/Hammerspoon2.symlink/Spoons
+
 # visual studio code settings
 src/topics/vs-code/User/globalStorage
 src/topics/vs-code/User/History

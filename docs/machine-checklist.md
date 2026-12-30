@@ -49,7 +49,7 @@ the next time one is done.
 8. The remaining installers, once each (or `src/script/install` to be offered
    every one): `dot install ssh`, `dot install mise`, `dot install prezto`,
    `dot install fzf`, `dot install fonts`, `dot install duti`,
-   `dot install hammerspoon`, `dot install vs-code`, `dot install herdr`,
+   `dot install hammerspoon2`, `dot install vs-code`, `dot install herdr`,
    `dot install atuin`, `dot install claude`, `dot install rela` (only where Hermes
    runs), `dot install temp-sweeper`, `dot install private-backup` and
    `dot install macos` (applies the macOS defaults; needs `macos-defaults` from step 5).
@@ -144,5 +144,14 @@ settings need reverting by hand:
   Touch ID prompt may not appear (it needs `pam_reattach`, which is not installed here),
   and sudo then asks for the password; on a Mac without a Touch ID sensor the line is
   harmless.
+- Hammerspoon 2 (MacBook Pro only; the Mac mini does not run Hammerspoon): after
+  `dot install hammerspoon2` and `dot symlink`, copy `config.example.js` to
+  `config.js` in `~/.config/Hammerspoon2` and edit it. Quit Hammerspoon 1 and
+  turn off its launch at login, then open Hammerspoon 2 and turn that on. Allow
+  it under Accessibility in System Settings > Privacy & Security, which also
+  covers sending keystrokes, then quit and reopen it. Accept the prompts for
+  Notifications, Location (macOS hides the Wi-Fi name without it), Automation
+  (Ghostty and Spotify) and the default browser. Rollback: quit it, open
+  Hammerspoon 1 and accept the default browser prompt again.
 - If the LocalStack token in `~/.localrc` was ever live, rotate it and delete
   the commented-out line (it was never committed, this is just hygiene).

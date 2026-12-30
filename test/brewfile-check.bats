@@ -62,8 +62,9 @@ STUB
   ! grep -q 'brew trust .*plain-' "$BATS_TEST_TMPDIR/brew.log"
 }
 
-@test "Brewfile.symlink trusts only dsully/tap/macos-defaults" {
+@test "Brewfile.symlink trusts only macos-defaults and hammerspoon2" {
   run grep -c 'trusted: true' "$REPO/src/topics/homebrew/Brewfile.symlink"
-  [ "$output" -eq 1 ]
+  [ "$output" -eq 2 ]
   grep -q '^brew "dsully/tap/macos-defaults", trusted: true$' "$REPO/src/topics/homebrew/Brewfile.symlink"
+  grep -q '^cask "hammerspoon/tap/hammerspoon2", trusted: true$' "$REPO/src/topics/homebrew/Brewfile.symlink"
 }
