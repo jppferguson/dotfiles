@@ -5,7 +5,9 @@ const KEY_NAMES = { left: "←", right: "→", up: "↑", down: "↓", space: "S
 
 const comboId = (mods, key) => [...mods].sort().join("+") + "+" + String(key).toLowerCase()
 
-const formatCombo = (mods, key) => mods.map(mod => SYMBOLS[mod] ?? mod).join("") + (KEY_NAMES[key] ?? String(key).toUpperCase())
+const keyLabels = (mods, key) => [...mods.map(mod => SYMBOLS[mod] ?? mod), KEY_NAMES[key] ?? String(key).toUpperCase()]
+
+const formatCombo = (mods, key) => keyLabels(mods, key).join("")
 
 // Bind every named shortcut to the trigger of the same name. A trigger is a
 // function, or {pressed, released}.
@@ -47,4 +49,4 @@ const bindShortcuts = (bindings, modules) => {
   return bound
 }
 
-module.exports = { bindShortcuts, comboId, formatCombo }
+module.exports = { bindShortcuts, comboId, formatCombo, keyLabels }

@@ -226,11 +226,21 @@ describe("keyboard.shortcuts", () => {
 
   it("lists bound shortcuts in groups, with unknown ones under Other", () => {
     toggle()
-    assert.deepEqual(texts().slice(2), [
-      "Push window", "Window Push Left", "⌃⌥⌘←",
-      "System", "System Sleep", "⌃⌥⌘S",
-      "Other", "My Own Shortcut", "⌃⌥⌘Y",
+    // Keys are drawn from the right, one keycap each
+    assert.deepEqual(texts().slice(3), [
+      "Push window", "←", "⌘", "⌥", "⌃", "Window Push Left",
+      "System", "S", "⌘", "⌥", "⌃", "System Sleep",
+      "Other", "Y", "⌘", "⌥", "⌃", "My Own Shortcut",
     ])
+  })
+
+  it("keeps the keys of a shortcut apart, and clear of its name", () => {
+    toggle()
+    const { elements } = fake.canvases[0]
+    const right = ({ frame }) => frame.x + frame.w
+    const named = text => elements.find(element => element.text === text)
+    const [arrow, cmd, alt, ctrl, name] = ["←", "⌘", "⌥", "⌃", "Window Push Left"].map(named)
+    for (const [left, next] of [[name, ctrl], [ctrl, alt], [alt, cmd], [cmd, arrow]]) assert.ok(right(left) <= next.frame.x)
   })
 
   it("closes with the same keys, Escape or a click, and gives Escape back", () => {

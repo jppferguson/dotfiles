@@ -158,6 +158,7 @@ const createFake = () => {
     const canvas = strict("canvas", {
       frame, elements: [], isDestroyed: false, click: null,
       appendElements(elements) { canvas.elements.push(...elements); return canvas },
+      minimumTextSize: ({ textSize }, text) => ({ w: text.length * textSize * 0.6, h: textSize * 1.3 }),
       level: () => canvas,
       ignoreMouseEvents: () => canvas,
       canvasMouseEvents(...flags) {
