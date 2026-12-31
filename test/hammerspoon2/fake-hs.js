@@ -107,9 +107,14 @@ const createFake = () => {
         return true
       },
     }),
-    addApp({ name, bundleID = name, mainWindow = null, isHidden = false }) {
+    createElement: (attributes, children = []) => strict("element", {
+      attributeValue: name => attributes[name] ?? null,
+      children: () => children,
+    }),
+    addApp({ name, bundleID = name, mainWindow = null, isHidden = false, menuBar = null }) {
       const app = strict("application", {
         pid: fake.apps.length + 1, name, bundleID, mainWindow, isHidden,
+        axElement: () => fake.createElement({ AXMenuBar: menuBar }),
         activate: record("activate " + name, true),
         hide: record("hide " + name),
       })

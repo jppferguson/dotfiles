@@ -16,6 +16,7 @@ const shortcuts = {
   "Hammerspoon Reload": ["mash", "r"],
   "Hammerspoon Docs": ["mash", "`"],
   "Keyboard Help": ["mash", "/"],
+  "Current App Shortcuts": ["mash", "i"],
 
   // Audio
   "Microphone Mute Toggle": ["mash", "n"],

@@ -10,6 +10,7 @@ module.exports = [
   "audio.music",
   "input.findmouse",
   "input.jiggler",
+  "keyboard.appshortcuts",
   "keyboard.shortcuts",
   "misc.anycomplete",
   "misc.copypath",
