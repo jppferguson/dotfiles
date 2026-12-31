@@ -1,4 +1,5 @@
-// Window management: halves, centre, maximise, fullscreen, screens and grid
+// Window management: halves and thirds, centre, maximise, fullscreen, screens
+// and grid
 const { showAlert } = require("../../lib/alert.js")
 const { framesMatch, fractionOf, centredIn } = require("../../lib/frames.js")
 const { cellFromFrame, frameFromCell, resizeCell, pushCell } = require("../../lib/grid.js")
@@ -25,7 +26,40 @@ const withWindow = action => () => {
   action(win, win.screen)
 }
 
-const moveToFraction = fraction => withWindow((win, screen) => setFrame(win, fractionOf(screen.frame, fraction)))
+// Each press of a half shortcut takes the next of these shares of the screen
+const CYCLE = [1 / 2, 1 / 3, 2 / 3]
+// Allows for the last of a window's animation
+const SETTLE_SECONDS = 0.1
+
+const shareOfScreen = {
+  left: share => ({ x: 0, y: 0, w: share, h: 1 }),
+  right: share => ({ x: 1 - share, y: 0, w: share, h: 1 }),
+  top: share => ({ x: 0, y: 0, w: 1, h: share }),
+  bottom: share => ({ x: 0, y: 1 - share, w: 1, h: share }),
+}
+
+// What the last press asked of each window and where that left it, by window
+// ID. A window that cannot be as small as a third ends up at some other size,
+// which its frame alone would not show to be a step in the cycle
+const lastPresses = new Map()
+
+const cycleShare = edge => withWindow((win, screen) => {
+  const frameFor = share => fractionOf(screen.frame, shareOfScreen[edge](share))
+  const current = copyFrame(win.frame)
+  const last = lastPresses.get(win.id)
+  const isWhereLeft = last?.edge === edge && framesMatch(current, last.frame)
+  const step = isWhereLeft ? last.step : CYCLE.findIndex(share => framesMatch(current, frameFor(share)))
+
+  const press = { edge, step: (step + 1) % CYCLE.length }
+  press.frame = frameFor(CYCLE[press.step])
+  lastPresses.set(win.id, press)
+  setFrame(win, press.frame)
+  // While a window is animating its frame is where it is going, not where it
+  // ends up, so look again afterwards
+  hs.timer.doAfter(hs.window.animationDuration + SETTLE_SECONDS, () => {
+    if (lastPresses.get(win.id) === press && win.frame) press.frame = copyFrame(win.frame)
+  })
+})
 
 // Move to the target frame, or back to where the window was if already there
 const toggleFrame = (history, targetFor) => withWindow((win, screen) => {
@@ -69,10 +103,10 @@ const triggers = {
   "Window Toggle Fullscreen": withWindow(win => win.toggleFullscreen()),
   "Window Next Screen": moveToNextScreen,
 
-  "Window Half Left": moveToFraction({ x: 0, y: 0, w: 0.5, h: 1 }),
-  "Window Half Right": moveToFraction({ x: 0.5, y: 0, w: 0.5, h: 1 }),
-  "Window Half Top": moveToFraction({ x: 0, y: 0, w: 1, h: 0.5 }),
-  "Window Half Bottom": moveToFraction({ x: 0, y: 0.5, w: 1, h: 0.5 }),
+  "Window Half Left": cycleShare("left"),
+  "Window Half Right": cycleShare("right"),
+  "Window Half Top": cycleShare("top"),
+  "Window Half Bottom": cycleShare("bottom"),
 
   "Window Push Left": push("left"),
   "Window Push Right": push("right"),
