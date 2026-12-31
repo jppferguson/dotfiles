@@ -24,7 +24,7 @@ const shortcuts = {
 
   // Misc
   "Anycomplete": ["mash", "a"],
-  "Copy File Path": ["mash", "p"],
+  "Copy File Path": ["mash", "o"],
   "Copy Screen Text": ["mash", "t"],
   "Defeat Paste Blocking": ["mash", "v"],
   "Emoji Picker": ["mash", "e"],
