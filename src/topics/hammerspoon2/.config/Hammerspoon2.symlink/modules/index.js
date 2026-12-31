@@ -6,6 +6,7 @@ module.exports = [
   "application.toggle",
   "audio.airpods",
   "audio.headphones",
+  "audio.microphone",
   "audio.music",
   "input.findmouse",
   "input.jiggler",

@@ -57,7 +57,7 @@ const config = {
       ]],
       ["System", [
         "Caffeine Toggle", "Child Lock Activate", "Child Lock Toggle", "System Screensaver", "System Sleep",
-        "Show Date And Time", "Find Mouse Pointer", "WiFi Toggle",
+        "Show Date And Time", "Microphone Mute Toggle", "Find Mouse Pointer", "WiFi Toggle",
       ]],
     ],
   ],

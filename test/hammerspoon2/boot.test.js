@@ -67,7 +67,7 @@ describe("the shipped config", () => {
   it("has every icon it asks for", () => {
     load("lib/boot")()
     for (const { icon } of Object.values(fake.menubars)) {
-      if (icon) assert.ok(fs.existsSync(path.join(CONFIG_DIR, icon.file)), icon.file)
+      if (icon?.file) assert.ok(fs.existsSync(path.join(CONFIG_DIR, icon.file)), icon.file)
     }
   })
 

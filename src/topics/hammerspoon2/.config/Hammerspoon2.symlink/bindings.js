@@ -18,6 +18,7 @@ const shortcuts = {
   "Keyboard Help": ["mash", "/"],
 
   // Audio
+  "Microphone Mute Toggle": ["mash", "n"],
   "Spotify What Track": ["mash", "w"],
 
   // Misc

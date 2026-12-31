@@ -110,11 +110,22 @@ const createFake = () => {
       fake.apps.push(app)
       return app
     },
-    createAudioDevice: ({ uid, transportType = "built-in" }) => strict("audio device", {
-      uid, transportType, volume: 0.5, isInUse: false,
-      on: emitter("device"),
-      setDefaultInputDevice: record("setDefaultInputDevice " + uid, true),
-    }),
+    createAudioDevice({ uid, transportType = "built-in", canMute = true, isMuted = false }) {
+      const muteListeners = new Set()
+      const device = strict("audio device", {
+        uid, transportType, volume: 0.5, isInUse: false,
+        get inputMuted() { return isMuted },
+        set inputMuted(muted) { if (canMute) isMuted = muted },
+        muteListeners,
+        on(event, listener) {
+          if (event === "min") muteListeners.add(listener)
+          else emitter("device")(event, listener)
+        },
+        off(event, listener) { muteListeners.delete(listener) },
+        setDefaultInputDevice: record("setDefaultInputDevice " + uid, true),
+      })
+      return device
+    },
     addCamera({ isInUse = false } = {}) {
       const camera = strict("camera", {
         isBusy: isInUse,
@@ -351,7 +362,10 @@ const install = () => {
   globalThis.HSRect = FakeRect
   globalThis.HSSize = class { constructor(w, h) { Object.assign(this, { w, h }) } }
   globalThis.HSColor = { hex: value => value }
-  globalThis.HSImage = { fromPath: file => ({ file: path.relative(CONFIG_DIR, file) }) }
+  globalThis.HSImage = {
+    fromPath: file => ({ file: path.relative(CONFIG_DIR, file) }),
+    fromSymbol: symbol => ({ symbol }),
+  }
   return fake
 }
 
