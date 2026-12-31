@@ -33,8 +33,9 @@ const findMouse = () => {
       center: { x: config.size / 2, y: config.size / 2 }, radius: (config.size - config.thickness) / 2,
     }])
     .level("cursor")
-    // Without these it stays behind on the desktop when a full screen app is in front
+    // Without these and clickActivating it stays behind a full screen app
     .behaviorList(["canJoinAllSpaces", "fullScreenAuxiliary"])
+    .clickActivating(false)
     .ignoreMouseEvents(true)
     .show()
   ring = {

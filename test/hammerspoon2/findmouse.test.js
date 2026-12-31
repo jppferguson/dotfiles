@@ -50,6 +50,7 @@ describe("input.findmouse", () => {
   it("lets clicks through, and shows over full screen apps", () => {
     findMouse()
     assert.equal(visible()[0].ignoresMouse, true)
+    assert.equal(visible()[0].activatesOnClick, false)
     assert.ok(visible()[0].behaviours.includes("fullScreenAuxiliary"))
   })
 })
