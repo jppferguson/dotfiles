@@ -100,6 +100,23 @@ describe("keyboard.appshortcuts", () => {
     }
   }
 
+  it("goes wide rather than tall when there is room, keeping menus whole", () => {
+    fake.mainScreen = fake.addScreen({ name: "Big", frame: { x: 0, y: 0, w: 2560, h: 1415 } })
+    const menus = ["File", "Edit", "View", "Tab", "Help"]
+    openApp("Browser", Object.fromEntries(menus.map(title => [title, manyItems(6)])))
+    toggle()
+    const headings = panel().elements.filter(({ text }) => menus.includes(text))
+    assert.deepEqual(headings.map(({ text }) => text), menus)
+    assert.equal(new Set(headings.map(({ frame }) => frame.y)).size, 1)
+    assert.equal(new Set(headings.map(({ frame }) => frame.x)).size, 5)
+  })
+
+  it("does not shrink the text just to go wider", () => {
+    openApp("Browser", { File: manyItems(6), Edit: manyItems(6), View: manyItems(6), Tab: manyItems(6) })
+    toggle()
+    assert.ok(panel().elements.find(({ text }) => text === "Item 0").textSize >= 16)
+  })
+
   it("closes with its own keys, Escape or a click, and gives Escape back", () => {
     openApp("Code", { File: manyItems(3) })
     for (const close of [toggle, () => fake.press("escape"), () => panel().click()]) {

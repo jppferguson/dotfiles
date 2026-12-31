@@ -1,9 +1,9 @@
 // A panel of the shortcuts in the front app's menus. Shortcuts an app does not
 // put in a menu cannot be listed
 const { showAlert } = require("../../lib/alert.js")
-const { arrangeGroups, hidePanel, isOpen, showPanel } = require("../../lib/panel.js")
+const { hidePanel, isOpen, showPanel } = require("../../lib/panel.js")
 const { keyLabels } = require("../../lib/shortcuts.js")
-const { config: helpConfig } = require("./shortcuts.js")
+const { config: panelConfig } = require("./shortcuts.js")
 
 const PANEL = "app"
 const APPLE_MENU = "Apple"
@@ -35,11 +35,6 @@ const keyFromCharacter = character => {
 // Bits of AXMenuItemCmdModifiers. Command is there unless its bit says not
 const MODIFIER_BITS = [["fn", 16], ["ctrl", 4], ["alt", 2], ["shift", 1]]
 const NO_COMMAND = 8
-
-const config = {
-  // Smaller than this, the text is too small to read
-  minScale: 0.65,
-}
 
 const modifiersFrom = bits => [
   ...MODIFIER_BITS.filter(([, bit]) => bits & bit).map(([name]) => name),
@@ -74,13 +69,9 @@ const show = () => {
     showAlert("No menu shortcuts found" + (app ? " in " + app.name : ""))
     return
   }
-  const { frame } = hs.screen.main() ?? hs.screen.primary()
-  const { fonts, maxScale } = helpConfig
-  const { columns, hidden } = arrangeGroups(groups, frame, { minScale: config.minScale, maxScale })
-  const note = hidden ? hidden + " more did not fit" : null
-  showPanel(PANEL, { title: app.name, note, columns, fonts }, frame, maxScale)
+  showPanel(PANEL, { title: app.name, groups }, (hs.screen.main() ?? hs.screen.primary()).frame, panelConfig)
 }
 
 const triggers = { "Current App Shortcuts": () => (isOpen(PANEL) ? hidePanel() : show()) }
 
-module.exports = { config, triggers }
+module.exports = { triggers }

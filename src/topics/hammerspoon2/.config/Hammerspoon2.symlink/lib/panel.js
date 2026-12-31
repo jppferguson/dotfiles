@@ -48,9 +48,10 @@ const layOut = (columns, screenFrame, maxScale) => {
   return { width, height, scale, frame }
 }
 
-// Fill columns from the top, carrying a long group on into the next one. Rows
-// that do not fit are counted rather than shown
-const flow = (groups, columnCount, height) => {
+// Fill columns from the top. A group that does not fit goes in the next column,
+// whole or, if split, as much of it as is left over. Rows with no room at all
+// are counted rather than shown
+const flow = (groups, columnCount, height, split) => {
   const columns = [[]]
   let hidden = 0
   for (const { title, rows } of groups) {
@@ -59,7 +60,7 @@ const flow = (groups, columnCount, height) => {
       const column = columns.at(-1)
       const used = column.length ? columnHeight(column) + GROUP_GAP : 0
       const fitting = Math.floor((height - used - HEADING_HEIGHT) / ROW_HEIGHT)
-      if (fitting > 0) {
+      if (fitting >= (split ? 1 : remaining.length)) {
         column.push({ title, rows: remaining.slice(0, fitting) })
         remaining = remaining.slice(fitting)
       } else if (column.length && columns.length < columnCount) {
@@ -73,17 +74,31 @@ const flow = (groups, columnCount, height) => {
   return { columns, hidden }
 }
 
-// Arrange groups in as few columns, so as large, as will show them all. Below
-// minScale nobody could read them, so leave some out instead
+// The shortest columns that show everything, splitting groups only if they must
+const flowShortest = (groups, columnCount, maxHeight) => {
+  for (const split of [false, true]) {
+    for (let height = HEADING_HEIGHT + ROW_HEIGHT; height <= maxHeight; height += 1) {
+      const arranged = flow(groups, columnCount, height, split)
+      if (arranged.hidden === 0) return arranged
+    }
+  }
+  return null
+}
+
+// Arrange groups to be wide rather than tall: in as many columns as fit at
+// normal size. Use more, smaller columns only to show everything, and below
+// minScale, where nobody could read them, leave some out instead
 const arrangeGroups = (groups, screenFrame, { minScale, maxScale }) => {
   const heightAt = scale => screenFrame.h * SCREEN_SHARE / scale - PADDING * 2 - TITLE_HEIGHT
   const widthScale = columnCount => screenFrame.w * SCREEN_SHARE / panelWidth(columnCount)
+  let widest = null
   let columnCount = 1
   for (; widthScale(columnCount) >= minScale; columnCount += 1) {
-    const arranged = flow(groups, columnCount, heightAt(Math.min(maxScale, widthScale(columnCount))))
-    if (arranged.hidden === 0) return arranged
+    if (widest && widthScale(columnCount) < 1) return widest
+    const maxHeight = heightAt(Math.min(maxScale, widthScale(columnCount)))
+    widest = flowShortest(groups, columnCount, maxHeight) ?? widest
   }
-  return flow(groups, Math.max(1, columnCount - 1), heightAt(minScale))
+  return widest ?? flow(groups, Math.max(1, columnCount - 1), heightAt(minScale), true)
 }
 
 const drawPanel = (canvas, { title, note, columns, fonts }, { width, height, scale }) => {
@@ -167,13 +182,14 @@ const hidePanel = () => {
   open = null
 }
 
-// Content is {title, note, columns, fonts}. Columns hold groups of {title,
-// rows}, and a row is {name, labels}
-const showPanel = (id, content, screenFrame, maxScale) => {
+// Groups are {title, rows}, and a row is {name, labels}
+const showPanel = (id, { title, groups }, screenFrame, { fonts, minScale, maxScale }) => {
   hidePanel()
-  const layout = layOut(content.columns, screenFrame, maxScale)
+  const { columns, hidden } = arrangeGroups(groups, screenFrame, { minScale, maxScale })
+  const note = hidden ? hidden + " more did not fit" : null
+  const layout = layOut(columns, screenFrame, maxScale)
   const canvas = hs.canvas.create(layout.frame)
-  drawPanel(canvas, content, layout)
+  drawPanel(canvas, { title, note, columns, fonts }, layout)
   canvas
     .level("floating")
     .canvasMouseEvents(true, false, false, false)
@@ -185,4 +201,4 @@ const showPanel = (id, content, screenFrame, maxScale) => {
   else escapeKey = hs.hotkey.bind([], "escape", hidePanel, null)
 }
 
-module.exports = { arrangeGroups, hidePanel, isOpen, showPanel }
+module.exports = { hidePanel, isOpen, showPanel }
