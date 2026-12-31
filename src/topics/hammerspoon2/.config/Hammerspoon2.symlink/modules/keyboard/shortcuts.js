@@ -55,7 +55,7 @@ const config = {
       ["Text", ["Anycomplete", "Emoji Picker", "Scratchpad Toggle", "Defeat Paste Blocking"]],
       ["System", [
         "Caffeine Toggle", "Child Lock Activate", "Child Lock Toggle", "System Screensaver", "System Sleep",
-        "Show Date And Time", "WiFi Toggle",
+        "Show Date And Time", "Find Mouse Pointer", "WiFi Toggle",
       ]],
     ],
   ],

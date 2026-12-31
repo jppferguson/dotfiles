@@ -169,11 +169,12 @@ const createFake = () => {
 
   const createCanvas = frame => {
     const canvas = strict("canvas", {
-      frame, elements: [], isDestroyed: false, click: null,
+      frame, elements: [], isDestroyed: false, click: null, behaviours: [], ignoresMouse: false,
       appendElements(elements) { canvas.elements.push(...elements); return canvas },
       minimumTextSize: ({ textSize }, text) => ({ w: text.length * textSize * 0.6, h: textSize * 1.3 }),
       level: () => canvas,
-      ignoreMouseEvents: () => canvas,
+      behaviorList(names) { canvas.behaviours = names; return canvas },
+      ignoreMouseEvents(isIgnoring) { canvas.ignoresMouse = isIgnoring; return canvas },
       canvasMouseEvents(...flags) {
         if (flags.length < 4 || flags.some(flag => typeof flag !== "boolean")) throw new Error("canvasMouseEvents needs four flags")
         return canvas
