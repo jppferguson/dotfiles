@@ -63,6 +63,19 @@ describe("keyboard.appshortcuts", () => {
     ])
   })
 
+  it("names them from the character when there is no key code", () => {
+    openApp("Code", { Go: [["Next", ARROW, 0], ["Definition", F12, 8], ["Expand", "\t", 8], ["Play", " ", 8]] })
+    toggle()
+    assert.deepEqual(body(), ["Go", "→", "⌘", "Next", "F12", "Definition", "⇥", "Expand", "Space", "Play"])
+  })
+
+  it("has room to say what did not fit beside a single column", () => {
+    fake.mainScreen = fake.addScreen({ name: "Narrow", frame: { x: 0, y: 0, w: 500, h: 600 } })
+    openApp("Big", { Edit: manyItems(80) })
+    toggle()
+    assert.ok(panel().elements.find(({ text }) => text?.endsWith(" more did not fit")).frame.w > 80)
+  })
+
   for (const frame of [LAPTOP, { x: 0, y: 0, w: 1024, h: 600 }, { x: -2560, y: 0, w: 2560, h: 1415 }]) {
     for (const count of [1, 60, 400]) {
       it(`stays on a ${frame.w} by ${frame.h} screen, and readable, with ${count} shortcuts`, () => {

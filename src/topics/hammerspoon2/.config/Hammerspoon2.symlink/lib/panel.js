@@ -16,6 +16,7 @@ const KEY_GAP = 4
 const KEY_DEPTH = 2.5
 const KEY_TEXT_PADDING = 8
 const CLOSE_WIDTH = 130
+const NOTE_WIDTH = 130
 
 const white = alpha => ({ red: 1, green: 1, blue: 1, alpha })
 const grey = level => ({ red: level, green: level, blue: level + 0.02, alpha: 1 })
@@ -128,7 +129,7 @@ const drawPanel = (canvas, { title, note, columns, fonts }, { width, height, sca
   }, right)
 
   box(0, 0, width, height, 18, { fillColor: BACKGROUND })
-  const titleWidth = Math.min(500, width - PADDING * 2 - CLOSE_WIDTH)
+  const titleWidth = Math.min(500, width - PADDING * 2 - CLOSE_WIDTH - (note ? NOTE_WIDTH : 0))
   text(title, PADDING, PADDING + 12, titleWidth, 26, fonts.title, { textColor: white(1) })
   if (note) {
     text(note, PADDING + titleWidth, PADDING + 12, width - PADDING * 2 - CLOSE_WIDTH - titleWidth, 14, fonts.label,
