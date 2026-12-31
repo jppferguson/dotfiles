@@ -47,6 +47,7 @@ const createFake = () => {
     apps: [],
     frontmostApp: null,
     focusedWindow: null,
+    windows: [],
     modifiers: [],
     mouse: { x: 100, y: 100 },
     idleSeconds: 0,
@@ -84,7 +85,7 @@ const createFake = () => {
 
     addScreen({ name, frame, ...neighbours }) {
       const screen = strict("screen", {
-        id: fake.screens.length + 1, name, frame,
+        id: fake.screens.length + 1, name, frame, uuid: "uuid of " + name, fullFrame: frame,
         next: () => fake.screens[(fake.screens.indexOf(screen) + 1) % fake.screens.length],
         toEast: () => null, toWest: () => null, toNorth: () => null, toSouth: () => null,
         ...neighbours,
@@ -93,7 +94,12 @@ const createFake = () => {
       return screen
     },
     createWindow: ({ id = 1, frame, screen = fake.screens[0], attributes = {} }) => strict("window", {
-      id, frame, screen,
+      id, frame, screen, isStandard: true, isMinimized: false, isFullscreen: false, spaces: [],
+      moveAndResize({ x, y, w, h }, duration) {
+        calls.push(["moveAndResize", id, duration])
+        this.frame = { x, y, w, h }
+        return true
+      },
       axElement: () => strict("element", { attributeValue: name => attributes[name] ?? null }),
       toggleFullscreen: record("toggleFullscreen", true),
       moveToScreen(target, options) {
@@ -344,6 +350,7 @@ const createFake = () => {
     }),
     window: strict("hs.window", {
       animationDuration: 0.2,
+      allWindows: () => fake.windows,
       focusedWindow: () => fake.focusedWindow,
       maximize: record("maximize", true),
     }),

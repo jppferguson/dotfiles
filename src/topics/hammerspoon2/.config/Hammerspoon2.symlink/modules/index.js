@@ -23,6 +23,7 @@ module.exports = [
   "system.controls",
   "system.misc",
   "system.wifi",
+  "window.layouts",
   "window.management",
   "system.menubar-manager",
 ]
