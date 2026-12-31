@@ -28,6 +28,7 @@ const config = {
     ["Hammerspoon", ["Keyboard Help", "Current App Shortcuts", "Hammerspoon Reload", "Hammerspoon Console", "Hammerspoon Docs"]],
     ["Text", [
       "Anycomplete", "Emoji Picker", "Scratchpad Toggle", "Defeat Paste Blocking", "Copy File Path", "Copy Screen Text",
+      "Speak Text",
     ]],
     ["System", [
       "Caffeine Toggle", "Child Lock Activate", "Child Lock Toggle", "System Screensaver", "System Sleep",

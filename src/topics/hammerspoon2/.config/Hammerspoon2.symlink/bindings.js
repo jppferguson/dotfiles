@@ -30,6 +30,7 @@ const shortcuts = {
   "Emoji Picker": ["mash", "e"],
   "Find Mouse Pointer": ["mash", "x"],
   "Scratchpad Toggle": ["mash", "space"],
+  "Speak Text": ["mash", "b"],
 
   // System. While the child lock is on, mash+u unlocks it instead of doing
   // Window Half Top (see modules/system/childlock.js)

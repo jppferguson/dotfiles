@@ -67,6 +67,10 @@ const createFake = () => {
     unopenableBrowsers: [],
     scripts: () => ({ success: true, result: null, raw: "" }),
     httpGet: async () => ({ status: 200, body: "[]" }),
+    voices: [],
+    isPersonalVoiceAllowed: true,
+    requestPersonalVoice: async () => fake.isPersonalVoiceAllowed,
+    speak: async () => true,
 
     named: name => calls.filter(([called]) => called === name).map(([, ...args]) => args),
     emit: (event, ...args) => Promise.all((listeners[event] ?? []).map(listener => listener(...args))),
@@ -182,7 +186,7 @@ const createFake = () => {
 
   const createChooser = () => {
     const chooser = strict("chooser", {
-      choices: null, refreshes: 0, isVisible: false, query: "", width: 0.5, visibleRows: 10,
+      choices: null, refreshes: 0, isVisible: false, query: "", placeholder: "Search...", width: 0.5, visibleRows: 10,
       backgroundColor: null, textColor: null, subTextColor: null, onSelect: null, onQueryChange: null,
       setChoices(choices) { chooser.choices = choices; return chooser },
       refreshChoices() { chooser.refreshes += 1; return chooser },
@@ -310,6 +314,8 @@ const createFake = () => {
       requestScreenRecording: record("requestScreenRecording"),
       checkLocation: () => true,
       requestLocation: record("requestLocation", Promise.resolve(true)),
+      checkPersonalVoice: () => fake.isPersonalVoiceAllowed,
+      requestPersonalVoice: record("requestPersonalVoice", () => fake.requestPersonalVoice()),
     }),
     power: strict("hs.power", {
       isSleepPrevented: type => fake.preventedSleep.has(type),
@@ -325,6 +331,11 @@ const createFake = () => {
       all: () => fake.screens,
       primary: () => fake.screens[0] ?? null,
       main: () => fake.mainScreen ?? fake.screens[0] ?? null,
+    }),
+    speech: strict("hs.speech", {
+      voices: () => fake.voices,
+      speak: record("speak", (...args) => fake.speak(...args)),
+      stop: record("stopSpeaking"),
     }),
     task: strict("hs.task", {
       create: (launchPath, args) => ({ start: () => calls.push(["task", launchPath, args]) }),

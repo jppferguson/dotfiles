@@ -152,7 +152,9 @@ settings need reverting by hand:
   keystrokes (a separate permission, listed there or under System & App
   Protection Override), then quit and reopen it. Accept the prompts for
   Notifications, Location (macOS hides the Wi-Fi name without it), Automation
-  (Ghostty and Spotify) and the default browser. Rollback: quit it, open
+  (Ghostty and Spotify) and the default browser. For Speak Text, create a
+  Personal Voice in System Settings > Accessibility > Personal Voice and let
+  applications use it, then accept the prompt on first use. Rollback: quit it, open
   Hammerspoon 1 and accept the default browser prompt again.
 - If the LocalStack token in `~/.localrc` was ever live, rotate it and delete
   the commented-out line (it was never committed, this is just hygiene).

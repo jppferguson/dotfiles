@@ -16,6 +16,7 @@ module.exports = [
   "misc.copypath",
   "misc.scratchpad",
   "misc.screentext",
+  "misc.speak",
   "misc.triggers",
   "misc.url",
   "system.caffeine",
