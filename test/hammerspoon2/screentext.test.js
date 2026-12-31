@@ -70,6 +70,17 @@ describe("misc.screentext", () => {
     assert.equal(fake.named("task").length, 0)
   })
 
+  it("waits for the shortcut's own keys to come up, as Control changes what is captured", async () => {
+    fake.modifiers = ["ctrl", "alt", "cmd"]
+    const capture = copyScreenText()
+    await fake.runTimers()
+    assert.equal(fake.named("task").length, 0)
+    fake.modifiers = []
+    await fake.runTimers()
+    await capture
+    assert.equal(copied().length, 1)
+  })
+
   it("ignores a second press during a capture, then works again", async () => {
     await Promise.all([copyScreenText(), copyScreenText()])
     assert.equal(fake.named("task").length, 1)

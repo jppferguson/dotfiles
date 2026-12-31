@@ -1,6 +1,7 @@
 // Copy the text in an area of the screen: drag over it and macOS reads the
 // text, on this Mac, from a screenshot that is deleted straight afterwards
 const { showAlert } = require("../../lib/alert.js")
+const { modifiersReleased } = require("../../lib/typing.js")
 
 const SCREENCAPTURE = "/usr/sbin/screencapture"
 
@@ -33,7 +34,8 @@ const copyScreenText = async () => {
   isCapturing = true
   const path = `${hs.fs.tempDirectory()}hammerspoon-text-${Date.now()}.png`
   try {
-    if (await captureArea(path)) copyText((await hs.ocr.recognizeText(path)).text)
+    // Holding Control sends the screenshot to the clipboard instead of the file
+    if (await modifiersReleased() && await captureArea(path)) copyText((await hs.ocr.recognizeText(path)).text)
   } catch (error) {
     console.error("Screen text: " + error)
     showAlert("Could not read text from the screen")
