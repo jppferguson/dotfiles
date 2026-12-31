@@ -22,8 +22,9 @@ const arrangement = () => hs.screen.all()
   .sort()
   .join("|")
 
+// macOS gives an ID of 0 or -1 when it cannot identify a window
 const isInPlace = win =>
-  win.isStandard && !win.isMinimized && !win.isFullscreen && win.frame !== null &&
+  win.id > 0 && win.isStandard && !win.isMinimized && !win.isFullscreen && win.frame !== null &&
   // Empty when macOS does not say which spaces a window is on
   (win.spaces.length === 0 || win.spaces.some(({ isCurrent }) => isCurrent))
 

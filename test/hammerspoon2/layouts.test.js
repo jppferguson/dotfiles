@@ -91,7 +91,7 @@ describe("window.layouts", () => {
     ["minimised", { isMinimized: true }],
     ["full screen", { isFullscreen: true }],
     ["on another space", { spaces: [{ isCurrent: false }] }],
-    ["without a frame", { frame: null }],
+    ["missing its frame", { frame: null }],
   ]) {
     it("leaves alone a window that is " + what, async () => {
       stayPut()
@@ -101,6 +101,14 @@ describe("window.layouts", () => {
       assert.equal(moves(), 0)
     })
   }
+
+  it("leaves alone windows macOS cannot identify", async () => {
+    fake.windows = [0, -1].map(id => fake.createWindow({ id, frame: { ...DESK } }))
+    stayPut()
+    await undock()
+    await dock()
+    assert.equal(moves(), 0)
+  })
 
   it("copes with a window that has closed", async () => {
     stayPut()
