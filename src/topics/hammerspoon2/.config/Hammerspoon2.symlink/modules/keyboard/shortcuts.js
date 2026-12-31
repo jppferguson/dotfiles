@@ -52,7 +52,7 @@ const config = {
       ["Hammerspoon", ["Keyboard Help", "Hammerspoon Reload", "Hammerspoon Console", "Hammerspoon Docs"]],
     ],
     [
-      ["Text", ["Anycomplete", "Emoji Picker", "Scratchpad Toggle", "Defeat Paste Blocking"]],
+      ["Text", ["Anycomplete", "Emoji Picker", "Scratchpad Toggle", "Defeat Paste Blocking", "Copy File Path"]],
       ["System", [
         "Caffeine Toggle", "Child Lock Activate", "Child Lock Toggle", "System Screensaver", "System Sleep",
         "Show Date And Time", "Find Mouse Pointer", "WiFi Toggle",

@@ -11,6 +11,7 @@ module.exports = [
   "input.jiggler",
   "keyboard.shortcuts",
   "misc.anycomplete",
+  "misc.copypath",
   "misc.scratchpad",
   "misc.triggers",
   "misc.url",

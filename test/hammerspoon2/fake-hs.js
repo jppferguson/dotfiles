@@ -54,14 +54,14 @@ const createFake = () => {
     isTypingAllowed: true,
     refusedKeys: [],
     preventedSleep: new Set(),
-    pasteboard: { text: null, types: [] },
+    pasteboard: { text: null, types: [], isWritable: true },
     audio: { input: null, output: null, inputs: [] },
     cameras: [],
     isCameraAllowed: true,
     wifi: { network: null, power: true, canSwitch: true },
     urlHandlers: { http: "com.apple.safari", https: "com.apple.safari" },
     unopenableBrowsers: [],
-    scripts: () => ({ success: true, result: null }),
+    scripts: () => ({ success: true, result: null, raw: "" }),
     httpGet: async () => ({ status: 200, body: "[]" }),
 
     named: name => calls.filter(([called]) => called === name).map(([, ...args]) => args),
@@ -89,8 +89,9 @@ const createFake = () => {
       fake.screens.push(screen)
       return screen
     },
-    createWindow: ({ id = 1, frame, screen = fake.screens[0] }) => strict("window", {
+    createWindow: ({ id = 1, frame, screen = fake.screens[0], attributes = {} }) => strict("window", {
       id, frame, screen,
+      axElement: () => strict("element", { attributeValue: name => attributes[name] ?? null }),
       toggleFullscreen: record("toggleFullscreen", true),
       moveToScreen(target, options) {
         calls.push(["moveToScreen", target.name, options])
@@ -267,7 +268,7 @@ const createFake = () => {
       on: emitter("pasteboard"),
       readString: () => fake.pasteboard.text,
       types: () => fake.pasteboard.types,
-      writeString: record("copy", true),
+      writeString: record("copy", () => fake.pasteboard.isWritable),
       clear: record("clearPasteboard"),
     }),
     permissions: strict("hs.permissions", {
