@@ -28,8 +28,6 @@ const withWindow = action => () => {
 
 // Each press of a half shortcut takes the next of these shares of the screen
 const CYCLE = [1 / 2, 1 / 3, 2 / 3]
-// Allows for the last of a window's animation
-const SETTLE_SECONDS = 0.1
 
 const shareOfScreen = {
   left: share => ({ x: 0, y: 0, w: share, h: 1 }),
@@ -50,15 +48,12 @@ const cycleShare = edge => withWindow((win, screen) => {
   const isWhereLeft = last?.edge === edge && framesMatch(current, last.frame)
   const step = isWhereLeft ? last.step : CYCLE.findIndex(share => framesMatch(current, frameFor(share)))
 
-  const press = { edge, step: (step + 1) % CYCLE.length }
-  press.frame = frameFor(CYCLE[press.step])
-  lastPresses.set(win.id, press)
-  setFrame(win, press.frame)
-  // While a window is animating its frame is where it is going, not where it
-  // ends up, so look again afterwards
-  hs.timer.doAfter(hs.window.animationDuration + SETTLE_SECONDS, () => {
-    if (lastPresses.get(win.id) === press && win.frame) press.frame = copyFrame(win.frame)
-  })
+  const nextStep = (step + 1) % CYCLE.length
+  const { x, y, w, h } = frameFor(CYCLE[nextStep])
+  // Not animated, because an animating window reports the frame it is going to
+  // rather than the one its app allows
+  win.moveAndResize(new HSRect(x, y, w, h), 0)
+  lastPresses.set(win.id, { edge, step: nextStep, frame: copyFrame(win.frame ?? { x, y, w, h }) })
 })
 
 // Move to the target frame, or back to where the window was if already there

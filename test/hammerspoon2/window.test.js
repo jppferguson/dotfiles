@@ -36,15 +36,13 @@ describe("window management", () => {
   }
 
   describe("pressing a half shortcut again", () => {
-    // Stand in for an app that refuses to be narrower than minimum. Until it
-    // settles, a window's frame is the one it was asked for
+    // Stand in for an app that refuses to be narrower than minimum
     const refuseNarrowerThan = minimum => {
       let current = win.frame
-      Object.defineProperty(win, "frame", { get: () => current, set(target) { current = target } })
-      return async () => {
-        current = { ...current, w: Math.max(current.w, minimum) }
-        await fake.runTimers()
-      }
+      Object.defineProperty(win, "frame", {
+        get: () => current,
+        set(target) { current = { ...target, w: Math.max(target.w, minimum) } },
+      })
     }
     const rounded = () => Object.fromEntries(Object.entries(frame()).map(([side, value]) => [side, Math.round(value)]))
 
@@ -54,18 +52,16 @@ describe("window management", () => {
       ["Top", [{ x: 0, y: 30, w: 1200, h: 400 }, { x: 0, y: 30, w: 1200, h: 267 }, { x: 0, y: 30, w: 1200, h: 533 }]],
       ["Bottom", [{ x: 0, y: 430, w: 1200, h: 400 }, { x: 0, y: 563, w: 1200, h: 267 }, { x: 0, y: 297, w: 1200, h: 533 }]],
     ]) {
-      it(`gives a third, two thirds, then a half again: ${name}`, async () => {
+      it(`gives a third, two thirds, then a half again: ${name}`, () => {
         for (const expected of [...frames, frames[0]]) {
           triggers["Window Half " + name]()
           assert.deepEqual(rounded(), expected)
-          await fake.runTimers()
         }
       })
     }
 
-    it("starts again at a half after a move by hand or another direction", async () => {
+    it("starts again at a half after a move by hand or another direction", () => {
       triggers["Window Half Left"]()
-      await fake.runTimers()
       win.frame = { ...START }
       triggers["Window Half Left"]()
       assert.equal(frame().w, 600)
@@ -76,24 +72,23 @@ describe("window management", () => {
     })
 
     for (const minimum of [500, 600]) {
-      it(`goes on to two thirds when the window stops at ${minimum} points`, async () => {
-        const settle = refuseNarrowerThan(minimum)
-        const widths = []
-        for (let press = 0; press < 4; press += 1) {
+      it(`goes on to two thirds when the window stops at ${minimum} points`, () => {
+        refuseNarrowerThan(minimum)
+        const widths = [1, 2, 3, 4].map(() => {
           triggers["Window Half Left"]()
-          await settle()
-          widths.push(rounded().w)
-        }
+          return rounded().w
+        })
         assert.deepEqual(widths, [600, minimum, 800, 600])
       })
     }
 
-    it("keeps up with quick presses", () => {
-      const widths = [1, 2, 3].map(() => {
-        triggers["Window Half Left"]()
-        return rounded().w
-      })
-      assert.deepEqual(widths, [600, 400, 800])
+    it("starts again at a half after maximising", () => {
+      triggers["Window Half Left"]()
+      triggers["Window Toggle Maximise"]()
+      triggers["Window Half Left"]()
+      assert.equal(frame().w, 600)
+      assert.deepEqual(fake.named("moveAndResize"), [[1, 0], [1, 0]])
+      assert.equal(fake.timers.length, 0)
     })
 
     it("cycles each window separately", () => {
