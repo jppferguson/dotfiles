@@ -13,6 +13,7 @@ module.exports = [
   "misc.anycomplete",
   "misc.copypath",
   "misc.scratchpad",
+  "misc.screentext",
   "misc.triggers",
   "misc.url",
   "system.caffeine",

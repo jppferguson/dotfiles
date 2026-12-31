@@ -52,6 +52,9 @@ const createFake = () => {
     idleSeconds: 0,
     isTapAllowed: true,
     isTypingAllowed: true,
+    isScreenRecordingAllowed: true,
+    runTask: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
+    recognizeText: async () => ({ text: "" }),
     refusedKeys: [],
     preventedSleep: new Set(),
     pasteboard: { text: null, types: [], isWritable: true },
@@ -246,6 +249,8 @@ const createFake = () => {
     }),
     fs: strict("hs.fs", {
       homeDirectory: () => "/home",
+      tempDirectory: () => "/tmp/",
+      deletePath: file => delete fake.files[file],
       exists: file => file in fake.files,
       read: file => fake.files[file] ?? null,
       write(file, content) { fake.files[file] = content; return true },
@@ -258,6 +263,7 @@ const createFake = () => {
     menubar: strict("hs.menubar", { create: createMenubar }),
     mouse: strict("hs.mouse", { absolutePosition: () => ({ ...fake.mouse }) }),
     notify: strict("hs.notify", { create: options => ({ send: () => calls.push(["notify", options]) }) }),
+    ocr: strict("hs.ocr", { recognizeText: path => fake.recognizeText(path) }),
     osascript: strict("hs.osascript", {
       async applescript(source) {
         calls.push(["applescript", source])
@@ -277,6 +283,8 @@ const createFake = () => {
       requestCamera: record("requestCamera", () => Promise.resolve(fake.isCameraAllowed)),
       checkEventPosting: () => fake.isTypingAllowed,
       requestEventPosting: record("requestEventPosting"),
+      checkScreenRecording: () => fake.isScreenRecordingAllowed,
+      requestScreenRecording: record("requestScreenRecording"),
       checkLocation: () => true,
       requestLocation: record("requestLocation", Promise.resolve(true)),
     }),
@@ -295,7 +303,13 @@ const createFake = () => {
       primary: () => fake.screens[0] ?? null,
       main: () => fake.mainScreen ?? fake.screens[0] ?? null,
     }),
-    task: strict("hs.task", { create: (launchPath, args) => ({ start: () => calls.push(["task", launchPath, args]) }) }),
+    task: strict("hs.task", {
+      create: (launchPath, args) => ({ start: () => calls.push(["task", launchPath, args]) }),
+      runAsync(launchPath, args) {
+        calls.push(["task", launchPath, args])
+        return fake.runTask(launchPath, args)
+      },
+    }),
     timer: strict("hs.timer", {
       doAfter: (seconds, callback) => createTimer(seconds, callback, false),
       doEvery: (seconds, callback) => createTimer(seconds, callback, true),
