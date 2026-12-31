@@ -18,6 +18,9 @@ const FINDER_PATHS = `
   end tell`
 
 let isAskingFinder = false
+// Counts requests, so that a slow answer from Finder cannot replace a path
+// copied from another app since
+let requests = 0
 
 const withoutTrailingSlash = path => (path.length > 1 ? path.replace(/\/$/, "") : path)
 
@@ -40,8 +43,10 @@ const copy = paths => {
 const copyFromFinder = async () => {
   if (isAskingFinder) return
   isAskingFinder = true
+  const request = requests += 1
   try {
     const { success, result, raw } = await hs.osascript.applescript(FINDER_PATHS)
+    if (request !== requests) return
     if (success && result?.length) copy(result)
     // -1743 is macOS refusing to let one app control another
     else if (/-1743|not authori[sz]ed/i.test(raw)) showAlert("Allow Hammerspoon to control Finder in Privacy & Security, Automation")
@@ -52,6 +57,7 @@ const copyFromFinder = async () => {
 }
 
 const copyFromWindow = () => {
+  requests += 1
   const path = pathFromURL(hs.window.focusedWindow()?.axElement().attributeValue("AXDocument"))
   if (path) copy([path])
   else showAlert("This window does not say which file it has open")

@@ -48,6 +48,16 @@ describe("misc.copypath in Finder", () => {
     assert.equal(copied().length, 2)
   })
 
+  it("does not replace a path copied from another app while Finder was answering", async () => {
+    answer(["/tmp"])
+    const asked = copyPath()
+    fake.frontmostApp = fake.addApp({ name: "Preview" })
+    fake.focusedWindow = fake.createWindow({ frame: null, attributes: { AXDocument: "file:///newer.pdf" } })
+    copyPath()
+    await asked
+    assert.deepEqual(copied(), ["/newer.pdf"])
+  })
+
   it("says so when the clipboard cannot be written", async () => {
     answer(["/tmp"])
     fake.pasteboard.isWritable = false
