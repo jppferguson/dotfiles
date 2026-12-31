@@ -56,6 +56,8 @@ const createFake = () => {
     preventedSleep: new Set(),
     pasteboard: { text: null, types: [] },
     audio: { input: null, output: null, inputs: [] },
+    cameras: [],
+    isCameraAllowed: true,
     wifi: { network: null, power: true, canSwitch: true },
     urlHandlers: { http: "com.apple.safari", https: "com.apple.safari" },
     unopenableBrowsers: [],
@@ -105,10 +107,21 @@ const createFake = () => {
       return app
     },
     createAudioDevice: ({ uid, transportType = "built-in" }) => strict("audio device", {
-      uid, transportType, volume: 0.5,
+      uid, transportType, volume: 0.5, isInUse: false,
       on: emitter("device"),
       setDefaultInputDevice: record("setDefaultInputDevice " + uid, true),
     }),
+    addCamera({ isInUse = false } = {}) {
+      const camera = strict("camera", {
+        isBusy: isInUse,
+        get isInUse() {
+          if (!fake.isCameraAllowed) throw new Error("camera.isInUse needs the Camera permission")
+          return camera.isBusy
+        },
+      })
+      fake.cameras.push(camera)
+      return camera
+    },
   }
 
   const createTimer = (seconds, callback, repeats) => {
@@ -215,6 +228,7 @@ const createFake = () => {
       defaultOutputDevice: () => fake.audio.output,
       allInputDevices: () => fake.audio.inputs,
     }),
+    camera: strict("hs.camera", { all: () => fake.cameras }),
     canvas: strict("hs.canvas", { create: createCanvas }),
     chooser: strict("hs.chooser", { create: createChooser }),
     docs: strict("hs.docs", { show: record("docs.show") }),
@@ -257,6 +271,8 @@ const createFake = () => {
     }),
     permissions: strict("hs.permissions", {
       requestNotifications: record("requestNotifications", Promise.resolve(true)),
+      checkCamera: () => fake.isCameraAllowed,
+      requestCamera: record("requestCamera", () => Promise.resolve(fake.isCameraAllowed)),
       checkEventPosting: () => fake.isTypingAllowed,
       requestEventPosting: record("requestEventPosting"),
       checkLocation: () => true,

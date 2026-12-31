@@ -103,6 +103,85 @@ describe("child lock", () => {
   })
 })
 
+describe("child lock during a call", () => {
+  let camera
+  let microphone
+  beforeEach(() => {
+    camera = fake.addCamera()
+    fake.addCamera()
+    microphone = fake.createAudioDevice({ uid: "built-in" })
+    fake.audio.input = microphone
+    lock.triggers["Child Lock Toggle"]()
+    fake.idleSeconds = 61
+  })
+
+  it("waits while a camera is in use, then locks", () => {
+    camera.isBusy = true
+    fake.tick(10)
+    assert.equal(isLocked(), false)
+    camera.isBusy = false
+    fake.tick(10)
+    assert.equal(isLocked(), true)
+  })
+
+  it("waits while the microphone is in use, then locks", () => {
+    microphone.isInUse = true
+    fake.tick(10)
+    assert.equal(isLocked(), false)
+    microphone.isInUse = false
+    fake.tick(10)
+    assert.equal(isLocked(), true)
+  })
+
+  it("still locks from the shortcut", () => {
+    camera.isBusy = true
+    microphone.isInUse = true
+    fake.press("ctrl+alt+cmd+l")
+    assert.equal(isLocked(), true)
+  })
+
+  it("locks when idle with no camera or microphone connected", () => {
+    fake.cameras = []
+    fake.audio.input = null
+    fake.tick(10)
+    assert.equal(isLocked(), true)
+  })
+})
+
+describe("child lock and the Camera permission", () => {
+  const toggle = () => lock.triggers["Child Lock Toggle"]()
+
+  it("does not ask when it is already allowed, or while disarmed", () => {
+    toggle()
+    fake.isCameraAllowed = false
+    toggle()
+    assert.equal(fake.named("requestCamera").length, 0)
+  })
+
+  it("asks once when armed, and relies on the microphone if refused", () => {
+    fake.isCameraAllowed = false
+    fake.addCamera({ isInUse: true })
+    fake.audio.input = fake.createAudioDevice({ uid: "built-in" })
+    fake.audio.input.isInUse = true
+    fake.idleSeconds = 61
+    toggle()
+    fake.tick(10)
+    assert.equal(isLocked(), false)
+    fake.audio.input.isInUse = false
+    fake.tick(10)
+    assert.equal(isLocked(), true)
+    assert.equal(fake.named("requestCamera").length, 1)
+  })
+
+  it("asks at startup when it was left armed", () => {
+    fake = install()
+    fake.isCameraAllowed = false
+    fake.settings.childlock = true
+    load("lib/boot")()
+    assert.equal(fake.named("requestCamera").length, 1)
+  })
+})
+
 describe("child lock when macOS refuses the unlock keys", () => {
   it("does not lock, by shortcut or when idle", t => {
     t.mock.method(console, "error", () => {})

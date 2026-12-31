@@ -1,8 +1,10 @@
 // Child lock: swallow every key behind an overlay, at once or after a minute
-// idle. The unlock combination is the only way out, so it works two ways: the
-// event tap watches for it, and the shortcut claim below catches it when
-// macOS hides keys from event taps (secure input, such as a password field)
+// idle unless a call is on. The unlock combination is the only way out, so it
+// works two ways: the event tap watches for it, and the shortcut claim below
+// catches it when macOS hides keys from event taps (secure input, such as a
+// password field)
 const { showAlert } = require("../../lib/alert.js")
+const { askForCamera, isOnCall } = require("../../lib/calls.js")
 const { formatCombo } = require("../../lib/shortcuts.js")
 const { menuIcon } = require("../../lib/icons.js")
 
@@ -139,6 +141,7 @@ const setArmed = armed => {
   isArmed = armed
   childlock.menubar.setIcon(menuIcon(armed ? config.icon.on : config.icon.off))
   hs.userdefaults.set(STORAGE_KEY, armed)
+  if (armed) askForCamera()
   showAlert(armed ? config.message.on : config.message.off)
 }
 
@@ -151,7 +154,8 @@ childlock.start = () => {
   // A machine's config.js can change the unlock keys after this file loads
   Object.assign(unlockClaim, config.unlock)
   hs.timer.doEvery(config.checkSeconds, () => {
-    if (isArmed && unlockClaim.isBound && hs.hostinfo.idleTime() > config.idleSeconds) activate()
+    const isIdle = hs.hostinfo.idleTime() > config.idleSeconds
+    if (isArmed && unlockClaim.isBound && isIdle && !isOnCall()) activate()
   })
 }
 
