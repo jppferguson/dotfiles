@@ -119,7 +119,7 @@ const createFake = () => {
     createAudioDevice({ uid, transportType = "built-in", canMute = true, isMuted = false }) {
       const muteListeners = new Set()
       const device = strict("audio device", {
-        uid, transportType, volume: 0.5, isInUse: false,
+        uid, transportType, name: uid + " microphone", volume: 0.5, isInUse: false,
         get inputMuted() { return isMuted },
         set inputMuted(muted) { if (canMute) isMuted = muted },
         muteListeners,

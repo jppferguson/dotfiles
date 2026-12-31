@@ -36,9 +36,9 @@ const reload = () => {
 describe("audio.microphone", () => {
   it("mutes and unmutes, and says which", () => {
     toggle()
-    assert.deepEqual([macbook.inputMuted, isIconShown(), lastAlert()], [true, true, "Microphone muted"])
+    assert.deepEqual([macbook.inputMuted, isIconShown(), lastAlert()], [true, true, "Muted: macbook microphone"])
     toggle()
-    assert.deepEqual([macbook.inputMuted, isIconShown(), lastAlert()], [false, false, "Microphone on"])
+    assert.deepEqual([macbook.inputMuted, isIconShown(), lastAlert()], [false, false, "Unmuted: macbook microphone"])
   })
 
   it("unmutes from the menu bar icon", () => {
@@ -143,6 +143,16 @@ describe("audio.microphone", () => {
     assert.equal(macbook.inputMuted, true)
     fake.audio.inputs = [desk, macbook]
     await fake.emit("audiodevice.dev+")
+    assert.equal(macbook.inputMuted, false)
+  })
+
+  it("unmutes an unplugged device that came back while Hammerspoon was not running", async () => {
+    toggle()
+    await switchTo(desk)
+    fake.audio.inputs = [desk]
+    toggle()
+    fake.audio.inputs = [desk, macbook]
+    reload()
     assert.equal(macbook.inputMuted, false)
   })
 

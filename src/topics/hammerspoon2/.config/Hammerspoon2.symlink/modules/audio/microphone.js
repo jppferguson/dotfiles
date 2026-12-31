@@ -6,7 +6,8 @@ const STORAGE_KEY = "microphone"
 
 const config = {
   icon: "mic.slash.fill",
-  message: { on: "Microphone muted", off: "Microphone on", refused: "This microphone can't be muted", none: "No microphone connected" },
+  // The name of the microphone follows on and off, since only that one is muted
+  message: { on: "Muted", off: "Unmuted", refused: "This microphone can't be muted", none: "No microphone connected" },
 }
 
 let menubar = null
@@ -44,6 +45,8 @@ const release = () => {
   save({ isMuting: false, muted: state.muted.filter(uid => !done.includes(uid)) })
 }
 
+const announce = ({ inputMuted, name }) => showAlert(`${inputMuted ? config.message.on : config.message.off}: ${name}`)
+
 const refuse = () => {
   release()
   showAlert(config.message.refused)
@@ -71,7 +74,8 @@ const onInputChanged = () => {
   showIcon()
 }
 
-const onDeviceAdded = () => {
+// Unmute anything that was unplugged when the rest were
+const releaseReturned = () => {
   if (!state.isMuting && state.muted.length) release()
 }
 
@@ -85,10 +89,10 @@ const toggle = () => {
     release()
     // Whoever muted this one, the shortcut was asked to unmute it
     input.inputMuted = false
-    showAlert(input.inputMuted ? config.message.on : config.message.off)
+    announce(input)
   } else if (mute(input)) {
     save({ isMuting: true })
-    showAlert(config.message.on)
+    announce(input)
   } else {
     refuse()
   }
@@ -105,10 +109,11 @@ const start = () => {
   // Someone unmuted it while Hammerspoon was not running
   const input = hs.audiodevice.defaultInputDevice()
   if (state.isMuting && input && !input.inputMuted && state.muted.includes(input.uid)) release()
+  releaseReturned()
   onInputChanged()
 
   hs.audiodevice.on("dIn", onInputChanged)
-  hs.audiodevice.on("dev+", onDeviceAdded)
+  hs.audiodevice.on("dev+", releaseReturned)
 }
 
 const triggers = { "Microphone Mute Toggle": toggle }
